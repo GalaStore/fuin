@@ -6,6 +6,7 @@
    keyboard first, instant filter, split panes, columns, good previews.
 2. Never reinvent file system plumbing: **KIO** for listing, copying, trash, thumbnails, remote protocols and undo;
    **Solid** for drives. The app is "a new face on KIO".
+   KIO and Solid sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the seam where native backends plug in.
 3. Make the file manager a useful **bridge between the user and AI tools**: the place where you pick context for a
    chat, and the thing agents can ask "what is the user looking at?".
 4. Calm visuals: rounded cards, Material 3 colour roles, no dashed or stitched lines, motion that can be turned off.

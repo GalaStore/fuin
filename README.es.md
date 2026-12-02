@@ -56,6 +56,8 @@ dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
 ./build/tests/bench_foldermodel 1000 10000 100000   # benchmark del listado: ms por tamaño y orden
 ```
 
+`FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` solo se compila la capa de plataforma y sus tests, hasta que lleguen los backends nativos.
+
 `FUIN_BUILD_TESTS` está desactivada por defecto y los tests nunca se instalan. Sin bus de sesión D-Bus se omite el
 test de renombrado.
 

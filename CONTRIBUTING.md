@@ -10,7 +10,7 @@ cmake --build build && ./build/fuin
 ```
 
 The build must stay warning-free (`-Wall -Wextra -Wpedantic`); CI builds with warnings as errors on Arch Linux,
-with and without Arrow/Parquet.
+with and without Arrow/Parquet, and with `-DFUIN_WITH_KIO=OFF` (platform layer only, no KDE Frameworks installed).
 
 ### Arrow soname bumps (Arch Linux)
 
@@ -53,8 +53,9 @@ come with the benchmark numbers before and after.
 
 - C++20, Qt 6 idioms. `QT_NO_KEYWORDS` is on: use `Q_SIGNALS`, `Q_SLOTS`, `Q_EMIT`.
   `QT_NO_CAST_FROM_ASCII` is on: use `u"…"_s` / `QStringLiteral`.
-- Anything that touches the file system goes through KIO (`KIO::copy`, `KCoreDirLister`, `KIO::PreviewJob`…) so
-  remote URLs, the trash and undo keep working. Never block the GUI thread: use KIO jobs or `QtConcurrent`.
+- Anything that touches the file system goes through the platform layer (`src/platform/`); KIO, KService and Solid
+  types are only included under `src/platform/kio/`, so remote URLs, the trash and undo keep working. Never block the
+  GUI thread: use platform jobs or `QtConcurrent`.
 - QML: small components, colours only from `Theme` roles, durations through `Theme.dur(ms)` so the
   "no animations" setting is honoured. Avoid naming QML files like Qt Quick Controls types (`Pane`, `Page`…).
 - Code and comments in English. UI strings are English source text wrapped in `qsTr()` (QML) or `tr()` /

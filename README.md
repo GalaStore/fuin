@@ -79,6 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and its tests build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
@@ -210,11 +211,12 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, `PreviewJob`, Solid, KFileItem,
-Arrow), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+Arrow, all behind the platform layer), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
-src/fs       FolderModel (KCoreDirLister), FileOps (KIO jobs + undo), PlacesModel (Solid), thumbnails
+src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
+src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)
