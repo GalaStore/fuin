@@ -16,7 +16,7 @@ aquí, tus ficheros.
 - **Gestión de archivos con KIO**: pestañas, vista dividida (F3) con copiar/mover al otro panel (F5/F6),
   cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado, cualquier URL de KIO
   (`sftp://`, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (Solid), miniaturas,
-  copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); la papelera y las URL no locales siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
+  copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; las URL no locales siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
