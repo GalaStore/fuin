@@ -6,6 +6,8 @@
 
 #include <QObject>
 
+#include <memory>
+
 namespace platform {
 
 class DirLister : public QObject
@@ -13,6 +15,7 @@ class DirLister : public QObject
     Q_OBJECT
 public:
     explicit DirLister(QObject *parent = nullptr);
+    ~DirLister() override;
 
     // Every item is reported, hidden ones included, so toggling hidden files needs no relisting.
     void open(const QUrl &url);
@@ -32,7 +35,13 @@ Q_SIGNALS:
     void failed(const QString &error);
 
 private:
-    QObject *m_impl;
+    struct Job;
+    void list(const QUrl &url);
+    void stop();
+
+    std::shared_ptr<Job> m_job; // the running native listing
+    QList<FileEntry> m_entries; // what the native lister reported for the open folder, diffed by update()
+    QObject *m_kio = nullptr;   // KIO builds: non-local URLs and change notifications
 };
 
 }
