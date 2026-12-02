@@ -12,17 +12,13 @@
 #include "fs/PlacesModel.h"
 #include "fs/ThumbnailProvider.h"
 #include "ipc/Ipc.h"
+#include "platform/Launcher.h"
 #include "preview/CodeHighlighter.h"
 #include "preview/Previewer.h"
 #ifdef FUIN_WITH_PORTAL
 #include "portal/FileChooserPortal.h"
 #include "portal/PortalLook.h"
 #endif
-
-#include <KConfig>
-#include <KConfigGroup>
-#include <KService>
-#include <KSharedConfig>
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -33,8 +29,6 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
-#include <QProcess>
-#include <QStandardPaths>
 #include <QTranslator>
 #include <QUrl>
 
@@ -55,35 +49,6 @@ static QString argToUrl(const QString &arg)
     if (!u.scheme().isEmpty() && u.scheme().size() > 1)
         return u.toString();
     return QUrl::fromLocalFile(QFileInfo(Config::expand(arg)).absoluteFilePath()).toString();
-}
-
-// KIO runs Terminal=true applications (vim, htop, ...) through [General] TerminalApplication of
-// the application's cascading config (fuinrc -> kdeglobals), defaulting to "konsole". Outside
-// Plasma that key is usually unset or names a terminal that is not installed, so opening a text
-// file whose default app is vim fails. Point KIO at the terminal Fūin already resolves. The write
-// goes to Fūin's own ~/.config/fuinrc and never to kdeglobals, which belongs to the desktop.
-// When the user picks a terminal in Ajustes, it replaces whatever KIO had configured.
-static void ensureKioTerminal(bool chosen = false)
-{
-    const KConfigGroup effective(KSharedConfig::openConfig(), u"General"_s);
-    const QString configured = QProcess::splitCommand(effective.readPathEntry("TerminalApplication", QString())).value(0);
-    if (!chosen && !configured.isEmpty() && !QStandardPaths::findExecutable(configured).isEmpty())
-        return;
-    const QString terminal = Config::instance()->terminal();
-    if (terminal.isEmpty())
-        return;
-
-    KConfig local(u"fuinrc"_s, KConfig::SimpleConfig); // app-local file only, no kdeglobals cascade
-    KConfigGroup general(&local, u"General"_s);
-    general.writePathEntry("TerminalApplication", terminal);
-    // KTerminalLauncherJob prefers TerminalService (a desktop file id) when it is set.
-    const KService::Ptr service = KService::serviceByDesktopName(QFileInfo(terminal).fileName());
-    if (service && service->isApplication())
-        general.writeEntry("TerminalService", service->storageId());
-    else
-        general.deleteEntry("TerminalService");
-    local.sync();
-    KSharedConfig::openConfig()->reparseConfiguration();
 }
 
 static int runHeadless(int argc, char **argv)
@@ -238,8 +203,8 @@ int main(int argc, char **argv)
     if (p.isSet(portal))
         return runPortal(app);
 #endif
-    ensureKioTerminal();
-    QObject::connect(Config::instance(), &Config::terminalChanged, [] { ensureKioTerminal(true); });
+    platform::Launcher::setTerminal(Config::instance()->terminal(), false);
+    QObject::connect(Config::instance(), &Config::terminalChanged, [] { platform::Launcher::setTerminal(Config::instance()->terminal(), true); });
 
     const QString start = argToUrl(p.positionalArguments().value(0));
     const QString revealUrl = p.isSet(reveal) ? argToUrl(p.value(reveal)) : p.isSet(preview) ? argToUrl(p.value(preview)) : QString();

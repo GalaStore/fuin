@@ -3,18 +3,10 @@
 #include "../app/Config.h"
 #include "../app/Format.h"
 #include "../platform/Clipboard.h"
+#include "../platform/DefaultApps.h"
+#include "../platform/Launcher.h"
 #include "../platform/Terminal.h"
 #include "../platform/Trash.h"
-
-#include <KApplicationTrader>
-#include <KConfigGroup>
-#include <KFileItem>
-#include <KIO/ApplicationLauncherJob>
-#include <KIO/JobUiDelegate>
-#include <KIO/JobUiDelegateFactory>
-#include <KIO/OpenUrlJob>
-#include <KService>
-#include <KSharedConfig>
 
 #include <QApplication>
 #include <QClipboard>
@@ -314,73 +306,57 @@ void FileOps::drop(const QStringList &urls, const QString &destDir, const QStrin
 // ---------------------------------------------------------------- launching
 
 // Human-readable reason for a failed open: names the file and the application, and spells out
-// the common "Terminal=true app but no usable terminal" case instead of KIO's generic text.
-static QString openErrorText(const QUrl &url, const QString &mimeType, const QString &kioError)
+// the common "Terminal=true app but no usable terminal" case instead of the launcher's generic text.
+static QString openErrorText(const QUrl &url, const QString &mimeType, const QString &error)
 {
     const QString file = url.fileName().isEmpty() ? url.toDisplayString(QUrl::PreferLocalFile) : url.fileName();
-    const KService::Ptr app = mimeType.isEmpty() ? KService::Ptr() : KApplicationTrader::preferredService(mimeType);
+    const auto app = mimeType.isEmpty() ? std::nullopt : platform::DefaultApps::preferred(mimeType);
     if (!app)
-        return FileOps::tr("Could not open «%1»: %2").arg(file, kioError);
-    if (app->terminal()) {
-        const KConfigGroup general(KSharedConfig::openConfig(), QStringLiteral("General"));
-        const QString terminal = QProcess::splitCommand(general.readPathEntry("TerminalApplication", QStringLiteral("konsole"))).value(0);
+        return FileOps::tr("Could not open «%1»: %2").arg(file, error);
+    if (app->terminal) {
+        const QString terminal = platform::Launcher::terminal();
         if (terminal.isEmpty() || QStandardPaths::findExecutable(terminal).isEmpty())
             return FileOps::tr("Could not open «%1» with %2: it runs in a terminal and «%3» is not installed. "
                                "Set TerminalApplication in ~/.config/fuinrc or choose another default application.")
-                .arg(file, app->name(), terminal.isEmpty() ? FileOps::tr("(none)") : terminal);
+                .arg(file, app->name, terminal.isEmpty() ? FileOps::tr("(none)") : terminal);
     }
-    return FileOps::tr("Could not open «%1» with %2: %3").arg(file, app->name(), kioError);
+    return FileOps::tr("Could not open «%1» with %2: %3").arg(file, app->name, error);
 }
 
 void FileOps::open(const QString &url)
 {
     const QUrl target = toUrl(url);
-    auto *job = new KIO::OpenUrlJob(target);
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->setRunExecutables(false);
-    job->setShowOpenOrExecuteDialog(true);
     auto mimeType = std::make_shared<QString>();
-    connect(job, &KIO::OpenUrlJob::mimeTypeFound, this, [mimeType](const QString &mime) {
-        *mimeType = mime;
-        Config::instance()->noteOpenedMimeType(mime);
-    });
-    connect(job, &KJob::result, this, [this, job, target, mimeType] {
-        if (job->error() && job->error() != KJob::KilledJobError)
-            Q_EMIT notify(openErrorText(target, *mimeType, job->errorString()), QStringLiteral("error"), false);
-    });
-    job->start();
+    platform::Launcher::open(
+        target, this,
+        [mimeType](const QString &mime) {
+            *mimeType = mime;
+            Config::instance()->noteOpenedMimeType(mime);
+        },
+        [this, target, mimeType](const QString &error) {
+            Q_EMIT notify(openErrorText(target, *mimeType, error), QStringLiteral("error"), false);
+        });
 }
 
 QVariantList FileOps::openWithApps(const QString &mimeType) const
 {
     QVariantList out;
-    const KService::List apps = KApplicationTrader::queryByMimeType(mimeType);
-    for (const KService::Ptr &s : apps) {
+    for (const platform::App &a : platform::DefaultApps::forMimeType(mimeType)) {
         if (out.size() >= 12)
             break;
-        out << QVariantMap{{QStringLiteral("id"), s->storageId()}, {QStringLiteral("name"), s->name()}, {QStringLiteral("icon"), s->icon()}};
+        out << QVariantMap{{QStringLiteral("id"), a.id}, {QStringLiteral("name"), a.name}, {QStringLiteral("icon"), a.icon}};
     }
     return out;
 }
 
 void FileOps::openWith(const QString &storageId, const QStringList &urls)
 {
-    const KService::Ptr service = KService::serviceByStorageId(storageId);
-    if (!service)
-        return;
-    auto *job = new KIO::ApplicationLauncherJob(service);
-    job->setUrls(toUrls(urls));
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->start();
+    platform::Launcher::openWith(storageId, toUrls(urls));
 }
 
 void FileOps::openWithDialog(const QStringList &urls)
 {
-    // An ApplicationLauncherJob without a service shows KIO's "Open With" dialog.
-    auto *job = new KIO::ApplicationLauncherJob();
-    job->setUrls(toUrls(urls));
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->start();
+    platform::Launcher::openWithDialog(toUrls(urls));
 }
 
 bool FileOps::hasProgram(const QString &name) const

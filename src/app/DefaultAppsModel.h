@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // "Aplicaciones por defecto": file types with their default application and the installed
-// candidates, read from and written to the system (KApplicationTrader / mimeapps.list).
+// candidates, read from and written to the system (platform::DefaultApps).
 // Nothing is hard-coded about applications; the list of types is derived from QMimeDatabase,
 // the types the user has opened and the installed handlers.
 #pragma once
@@ -8,8 +8,6 @@
 #include <QAbstractListModel>
 #include <QStringList>
 #include <QVariantList>
-
-class QProcess;
 
 class DefaultAppsModel : public QAbstractListModel
 {
@@ -47,13 +45,13 @@ public:
     bool busy() const { return m_busy; }
     bool loaded() const { return m_loaded; }
 
-    // (Re)builds the list of types from the MIME database and KSycoca.
+    // (Re)builds the list of types from the MIME database and the installed applications.
     Q_INVOKABLE void reload();
     // Clears the filter, makes sure mimeType is listed and returns its row (-1 if unknown).
     Q_INVOKABLE int focusMimeType(const QString &mimeType);
     // Canonical MIME type shown at row (empty when out of range).
     Q_INVOKABLE QString mimeTypeAt(int row) const;
-    // Makes storageId the default application for mimeType (mimeapps.list) and refreshes KSycoca.
+    // Makes storageId the default application for mimeType.
     Q_INVOKABLE bool setDefault(const QString &mimeType, const QString &storageId);
     // True when the icon theme provides name (used to pick an image or a glyph fallback in QML).
     Q_INVOKABLE bool hasIcon(const QString &name) const;
@@ -83,7 +81,7 @@ private:
     void resolveApps(Entry &e) const;
     void rebuildRows();
     void refreshApps();
-    void finishSycocaRefresh(const QString &mimeType, const QString &appName);
+    void finishSetDefault(const QString &mimeType, const QString &appName);
 
     QList<Entry> m_all;   // listed types
     QList<Entry> m_extra; // types found only through the current search

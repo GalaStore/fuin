@@ -36,7 +36,8 @@ target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
-target_sources(fuin_platform PRIVATE src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h)
+target_sources(fuin_platform PRIVATE src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h
+  src/platform/Launcher.h src/platform/DefaultApps.h)
 
 if(NOT FUIN_WITH_KIO)
   # shortcut: the app still needs KIO until the native backends land (#17-#26); only the platform layer builds.
@@ -60,8 +61,9 @@ find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
 # DirLister.h carries KFileItem until #17, so it is part of the KIO build only.
 target_sources(fuin_platform PRIVATE src/platform/DirLister.h src/platform/kio/DirLister.cpp
-  src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp)
-target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOWidgets KF6::CoreAddons)
+  src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
+  src/platform/kio/Launcher.cpp src/platform/kio/DefaultApps.cpp)
+target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::Service KF6::ConfigCore)
 
 add_executable(fuin
   src/main.cpp
