@@ -30,7 +30,7 @@ add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp ${S}/fs/FileKind.cpp
 target_include_directories(fuin_foldermodel PUBLIC ${S})
 target_compile_definitions(fuin_foldermodel PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_foldermodel PUBLIC ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin_foldermodel PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent fuin_platform KF6::KIOCore)
+target_link_libraries(fuin_foldermodel PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent fuin_platform)
 
 add_executable(tst_foldermodel tst_foldermodel.cpp)
 target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)

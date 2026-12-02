@@ -57,6 +57,9 @@ find_package(KF6Solid 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
 find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
+# DirLister.h carries KFileItem until #17, so it is part of the KIO build only.
+target_sources(fuin_platform PRIVATE src/platform/DirLister.h src/platform/kio/DirLister.cpp)
+target_link_libraries(fuin_platform PUBLIC KF6::KIOCore)
 
 add_executable(fuin
   src/main.cpp
