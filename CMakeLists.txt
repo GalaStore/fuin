@@ -32,7 +32,9 @@ endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(WIN32)
+  target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp)
 endif()
 target_include_directories(fuin_platform PUBLIC src)
