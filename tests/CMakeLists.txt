@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-find_package(Qt6 REQUIRED COMPONENTS Test DBus)
+find_package(Qt6 REQUIRED COMPONENTS Test)
 
 set(S ${PROJECT_SOURCE_DIR}/src)
 
@@ -46,11 +46,25 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(tst_dirlister_watchlimit PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+add_executable(tst_filejobs tst_filejobs.cpp)
+target_link_libraries(tst_filejobs PRIVATE fuin_platform Qt6::Test)
+add_test(NAME tst_filejobs COMMAND tst_filejobs)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # A 4 MiB tmpfs mounted in a user namespace, for a move across volumes and a full disk without root.
+    set(volume ${CMAKE_CURRENT_BINARY_DIR}/small_volume)
+    file(MAKE_DIRECTORY ${volume})
+    add_test(NAME tst_filejobs_volumes COMMAND sh -c [=[
+        unshare -Urm true 2>/dev/null || exit 77
+        exec unshare -Urm sh -c 'mount -t tmpfs -o size=4m fuin "$1" && FUIN_TEST_SMALL_VOLUME="$1" exec "$0" crossVolumeMove diskFull' "$@"
+    ]=] sh $<TARGET_FILE:tst_filejobs> ${volume})
+    set_tests_properties(tst_filejobs_volumes PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
 target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
 
 add_executable(tst_foldermodel tst_foldermodel.cpp)
-target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
+target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test)
 add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
 
 add_executable(bench_foldermodel bench_foldermodel.cpp)

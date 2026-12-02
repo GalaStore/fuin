@@ -29,7 +29,7 @@ pattern; token-shaped strings are built at run time so no literal looks like a r
 `fuin.conf` accessors behind *Ajustes* (automatic values, empty lists, restoring defaults, change signals) against a
 throwaway config under `~/.qttest`. `tst_icons` checks the bundled icon font against the icons used in the QML. `tst_dragdrop` checks that a file drag reaches a drop area inside its own pane. `tst_terminal` checks the terminal launch arguments of `src/platform/Terminal.cpp`, and `tst_foldermodel` also
 covers the git branch and dirty count of a folder (it creates a throwaway repository and is skipped without `git`).
-`tst_dirlister` checks the native folder lister and watcher (hidden files, symlinks, refresh diffs, cancellation, applied changes). `tst_placesmodel` checks that the sidebar reloads when a place folder appears or goes. `tst_dirlister_watchlimit` checks the fallback when inotify watches run out (skipped without unprivileged user namespaces). `bench_foldermodel` times listing folders in creation and shuffled order. The `smoke` tests (`tests/smoke.cmake`, a plain CMake script) run the built
+`tst_dirlister` checks the native folder lister and watcher (hidden files, symlinks, refresh diffs, cancellation, applied changes). `tst_filejobs` checks the native file operations engine (metadata kept on copy, conflicts, cancel, permission errors, undo of every operation); `tst_filejobs_volumes` runs its cross-volume move and full-disk cases on a 4 MiB tmpfs mounted in a user namespace (skipped where unprivileged namespaces are off). `tst_placesmodel` checks that the sidebar reloads when a place folder appears or goes. `tst_dirlister_watchlimit` checks the fallback when inotify watches run out (skipped without unprivileged user namespaces). `bench_foldermodel` times listing folders in creation and shuffled order. The `smoke` tests (`tests/smoke.cmake`, a plain CMake script) run the built
 `fuin` headless: `--version`, `--context` in Markdown and XML on a generated fixture folder whose `.env` must stay out
 of the pack, and `--mcp` (initialize, the 11 `fuin_*` tools, `fuin_read_file` refusing the `.env`). `smoke_portal`
 (`tests/portal_startup.sh`) starts the real xdg-desktop-portal frontend on a private session bus and requires it
@@ -44,7 +44,7 @@ ctest --test-dir build -L bench --verbose                                  # ben
 ./build/tests/bench_foldermodel 100000                                     # any sizes as arguments
 ```
 
-The rename test needs a D-Bus session bus (KIO's rename notifications) and is skipped without one. The smoke tests set
+The smoke tests set
 `QT_QPA_PLATFORM=offscreen` themselves and run with a throwaway `HOME`, so they need no display and never read your
 Fūin config. Each test creates its own temporary directory. Changes to `FolderModel` should keep the tests green and
 come with the benchmark numbers before and after.

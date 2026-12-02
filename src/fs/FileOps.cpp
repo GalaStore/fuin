@@ -22,11 +22,7 @@
 FileOps::FileOps(QObject *parent)
     : QObject(parent)
 {
-    auto *undo = platform::UndoStack::instance();
-    connect(undo, &platform::UndoStack::changed, this, &FileOps::undoChanged);
-    connect(undo, &platform::UndoStack::undone, this, [this] {
-        Q_EMIT notify(tr("Undone"), QStringLiteral("ok"), false);
-    });
+    connect(platform::UndoStack::instance(), &platform::UndoStack::changed, this, &FileOps::undoChanged);
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &FileOps::clipboardChanged);
 }
 
@@ -48,12 +44,32 @@ QList<QUrl> FileOps::toUrls(const QStringList &urls)
 }
 
 bool FileOps::canUndo() const { return platform::UndoStack::instance()->canUndo(); }
-QString FileOps::undoText() const { return platform::UndoStack::instance()->text(); }
+
+QString FileOps::undoText() const
+{
+    if (!canUndo())
+        return {};
+    switch (platform::UndoStack::instance()->kind()) {
+    case platform::UndoStack::Copy:
+        return tr("Copy");
+    case platform::UndoStack::Move:
+        return tr("Move");
+    case platform::UndoStack::Rename:
+        return tr("Rename");
+    case platform::UndoStack::Mkdir:
+        return tr("Create folder");
+    case platform::UndoStack::NewFile:
+        return tr("Create file");
+    case platform::UndoStack::Trash:
+        return tr("Move to the trash");
+    }
+    return {};
+}
 
 void FileOps::undo()
 {
-    if (canUndo())
-        platform::UndoStack::instance()->undo();
+    if (platform::Job *job = platform::UndoStack::instance()->undo())
+        track(job, tr("Undoing"), tr("Undone"), false);
 }
 
 QString FileOps::humanSize(double bytes) const
@@ -68,9 +84,17 @@ void FileOps::track(platform::Job *job, const QString &label, const QString &don
     job->setProperty("fuinLabel", label);
     m_jobs.insert(job);
     connect(job, &platform::Job::percentChanged, this, &FileOps::recompute);
-    connect(job, &platform::Job::speed, this, [this](qint64 bps) {
+    connect(job, &platform::Job::speed, this, [this](qint64 bps, qint64 secondsLeft) {
         m_speed = bps ? Format::dataSize(bps) + QStringLiteral("/s") : QString();
+        if (bps && secondsLeft >= 0)
+            m_speed += QStringLiteral(" · ")
+                + (secondsLeft < 60 ? tr("%n s left", nullptr, int(secondsLeft)) : tr("%n min left", nullptr, int((secondsLeft + 59) / 60)));
         Q_EMIT progressChanged();
+    });
+    connect(job, &platform::Job::conflict, this, [this, job](const QUrl &src, const QUrl &dst) {
+        m_conflicts.append({job, src, dst});
+        if (m_conflicts.size() == 1)
+            Q_EMIT conflictChanged();
     });
     connect(job, &platform::Job::processing, this, [this, job, label](const QUrl &src) {
         job->setProperty("fuinLabel", label + QStringLiteral(" · ") + src.fileName());
@@ -78,12 +102,18 @@ void FileOps::track(platform::Job *job, const QString &label, const QString &don
     });
     connect(job, &platform::Job::finished, this, [this, job, doneText, undoable](bool ok, const QString &error) {
         m_jobs.remove(job);
+        if (m_jobs.isEmpty())
+            m_paused = false;
+        if (m_conflicts.removeIf([job](const Conflict &c) { return c.job == job; }))
+            Q_EMIT conflictChanged();
         if (!error.isEmpty())
             Q_EMIT notify(error, QStringLiteral("error"), false);
         else if (ok && !doneText.isEmpty())
             Q_EMIT notify(doneText, QStringLiteral("ok"), undoable);
         recompute();
     });
+    if (m_paused)
+        job->setPaused(true);
     recompute();
 }
 
@@ -108,6 +138,49 @@ void FileOps::cancelAll()
     const auto jobs = m_jobs;
     for (platform::Job *j : jobs)
         j->cancel();
+}
+
+void FileOps::setPaused(bool paused)
+{
+    if (paused == m_paused || (paused && m_jobs.isEmpty()))
+        return;
+    m_paused = paused;
+    for (platform::Job *j : std::as_const(m_jobs))
+        j->setPaused(paused);
+    Q_EMIT progressChanged();
+}
+
+QVariantMap FileOps::conflict() const
+{
+    if (m_conflicts.isEmpty())
+        return {};
+    const Conflict &c = m_conflicts.first();
+    const QFileInfo src(c.src.toLocalFile()), dst(c.dst.toLocalFile());
+    return {{QStringLiteral("name"), c.dst.fileName()},
+            {QStringLiteral("folder"), dst.absolutePath()},
+            {QStringLiteral("srcSize"), double(src.size())},
+            {QStringLiteral("srcTime"), src.lastModified()},
+            {QStringLiteral("srcDir"), src.isDir()},
+            {QStringLiteral("dstSize"), double(dst.size())},
+            {QStringLiteral("dstTime"), dst.lastModified()},
+            {QStringLiteral("dstDir"), dst.isDir()}};
+}
+
+void FileOps::resolveConflict(const QString &action, bool forAll)
+{
+    if (m_conflicts.isEmpty())
+        return;
+    const Conflict c = m_conflicts.takeFirst();
+    if (c.job) {
+        if (action == QLatin1String("cancel"))
+            c.job->cancel();
+        else
+            c.job->resolve(action == QLatin1String("overwrite") ? platform::Job::Overwrite
+                               : action == QLatin1String("keep")  ? platform::Job::KeepBoth
+                                                                   : platform::Job::Skip,
+                           forAll);
+    }
+    Q_EMIT conflictChanged();
 }
 
 static QString countText(int n, const QString &one, const QString &many)

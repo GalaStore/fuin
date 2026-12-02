@@ -4,9 +4,10 @@
 
 1. A file manager that is *faster to drive than Dolphin* for people who live in a terminal and an editor:
    keyboard first, instant filter, split panes, columns, good previews.
-2. Never reinvent file system plumbing: **KIO** for listing, copying, trash, thumbnails, remote protocols and undo;
-   **Solid** for drives. The app is "a new face on KIO".
-   KIO and Solid sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the seam where native backends plug in.
+2. Never reinvent file system plumbing: local folders are listed, watched and copied by native backends; **KIO** still
+   serves trash, thumbnails, remote protocols and non-local jobs; **Solid** for drives. The app is "a new face on KIO"
+   where those services are used. KIO and Solid sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the
+   seam where native backends plug in.
 3. Make the file manager a useful **bridge between the user and AI tools**: the place where you pick context for a
    chat, and the thing agents can ask "what is the user looking at?".
 4. Calm visuals: rounded cards, Material 3 colour roles, no dashed or stitched lines, motion that can be turned off.
@@ -19,8 +20,8 @@
             │ PathBar · Preview · DataTable · AiPanel      │
             └──────┬──────────────┬───────────────┬────────┘
    FolderModel ────┘   FileOps ───┘   Previewer ──┘  ContextPack, Ipc, Theme, Config, Places
- (DirLister+watch)   (KIO jobs,       (QtConcurrent →
-   git badges,        undo manager,    Inspector)
+ (DirLister+watch)   (native jobs,       (QtConcurrent →
+   git badges,        own undo,        Inspector)
    fd search)         clipboard)
                                         Inspector ── Arrow/Parquet, safetensors, GGUF, ONNX, CSV/JSON
  McpServer (stdio, headless) ──IPC socket──► IpcServer (GUI): state, reveal, confirmations

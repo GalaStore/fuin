@@ -15,6 +15,7 @@ bolt
 bookmarks
 build
 call
+cancel
 check
 chevron_right
 class
@@ -77,6 +78,7 @@ input
 inventory_2
 iso
 javascript
+keep
 key
 keyboard
 label
@@ -104,6 +106,7 @@ pace
 package
 palette
 password
+pause
 php
 picture_as_pdf
 place

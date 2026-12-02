@@ -31,21 +31,22 @@ else()
 endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
-add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp)
+add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
+  src/platform/FileJobRunner.cpp)
 if(WIN32)
-  target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp)
+  target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp)
 elseif(APPLE)
-  target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp)
+  target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp)
   target_link_libraries(fuin_platform PRIVATE "-framework CoreServices")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp)
+  target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp)
 endif()
 target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
 target_sources(fuin_platform PRIVATE src/platform/FileEntry.h src/platform/DirLister.h src/platform/DirListerBackend.h
-  src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h src/platform/Launcher.h
+  src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/Clipboard.h src/platform/Launcher.h
   src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
 
 if(NOT FUIN_WITH_KIO)

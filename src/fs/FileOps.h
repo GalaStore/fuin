@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 
 namespace platform {
@@ -22,6 +23,9 @@ class FileOps : public QObject
     Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString speed READ speed NOTIFY progressChanged)
     Q_PROPERTY(int jobCount READ jobCount NOTIFY progressChanged)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY progressChanged)
+    // The item a job is waiting on because its destination exists: name, folder, and size, mtime and isDir of both.
+    Q_PROPERTY(QVariantMap conflict READ conflict NOTIFY conflictChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY undoChanged)
     Q_PROPERTY(QString undoText READ undoText NOTIFY undoChanged)
     Q_PROPERTY(int clipboardCount READ clipboardCount NOTIFY clipboardChanged)
@@ -36,6 +40,9 @@ public:
     qreal progress() const { return m_progress; }
     QString speed() const { return m_speed; }
     int jobCount() const { return int(m_jobs.size()); }
+    bool paused() const { return m_paused; }
+    void setPaused(bool paused);
+    QVariantMap conflict() const;
     bool canUndo() const;
     QString undoText() const;
     int clipboardCount() const;
@@ -53,6 +60,8 @@ public:
     Q_INVOKABLE void rename(const QString &url, const QString &newName);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void cancelAll();
+    // action: "overwrite" | "skip" | "keep" (both, under a free name) | "cancel" (the job)
+    Q_INVOKABLE void resolveConflict(const QString &action, bool forAll);
 
     Q_INVOKABLE void setClipboard(const QStringList &urls, bool cut);
     Q_INVOKABLE void paste(const QString &destDir);
@@ -73,6 +82,7 @@ public:
 Q_SIGNALS:
     void progressChanged();
     void undoChanged();
+    void conflictChanged();
     void clipboardChanged();
     void notify(const QString &text, const QString &kind, bool undoable);
     void created(const QString &url); // new folder / renamed item: views select it
@@ -83,8 +93,15 @@ private:
     static QList<QUrl> toUrls(const QStringList &urls);
     static QUrl toUrl(const QString &s);
 
+    struct Conflict {
+        QPointer<platform::Job> job;
+        QUrl src, dst;
+    };
+
     QSet<platform::Job *> m_jobs;
+    QList<Conflict> m_conflicts;
     QString m_label;
     qreal m_progress = 0;
     QString m_speed;
+    bool m_paused = false;
 };
