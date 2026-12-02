@@ -20,6 +20,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 - Thumbnails through KIO's thumbnailers (images, video, PDF, … — whatever plugins are installed).
 - Copy / move / trash / delete / rename / new folder with KIO progress, cancel, and **undo** (Ctrl+Z, KIO's undo manager).
 - Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…*.
+- Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works; KIO is only used for non-local URLs.
 - Type-to-filter, recursive search with `fd` (falls back to a built-in walker), hidden files toggle (Ctrl+H).
 - Git awareness: branch + dirty count badges on repositories, repo chip in the path bar.
 - Context-menu actions: terminal here (kitty, foot, alacritty, wezterm, konsole, gnome-terminal), open in your editor
@@ -211,12 +212,12 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, `PreviewJob`, Solid, KFileItem,
-Arrow, all behind the platform layer; local folders are listed natively, KIO serves remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+Arrow, all behind the platform layer; local folders are listed and watched natively, KIO serves remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers per OS, other backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers and watchers per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)
