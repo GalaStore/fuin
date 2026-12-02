@@ -79,7 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
-| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and its tests build until the native backends land |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that need neither the app nor a KIO backend build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 

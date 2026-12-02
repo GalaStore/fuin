@@ -10,7 +10,7 @@ cmake --build build && ./build/fuin
 ```
 
 The build must stay warning-free (`-Wall -Wextra -Wpedantic`); CI builds with warnings as errors on Arch Linux,
-with and without Arrow/Parquet, and with `-DFUIN_WITH_KIO=OFF` (platform layer only, no KDE Frameworks installed).
+with and without Arrow/Parquet, and with `-DFUIN_WITH_KIO=OFF` (platform layer and the backend-free tests, no KDE Frameworks installed).
 
 ### Arrow soname bumps (Arch Linux)
 
