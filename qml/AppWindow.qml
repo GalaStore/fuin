@@ -309,6 +309,7 @@ ApplicationWindow {
         width: 180; height: 6; radius: 3; color: Theme.containerHighest; anchors.verticalCenter: parent.verticalCenter
         Rectangle { width: parent.width * Math.max(0.04, FileOps.progress); height: parent.height; radius: 3; color: Theme.primary; Behavior on width { Anim {} } }
       }
+      IconBtn { size: 24; icon: FileOps.paused ? "play_arrow" : "pause"; tip: FileOps.paused ? qsTr("Resume") : qsTr("Pause"); onClicked: FileOps.paused = !FileOps.paused }
       IconBtn { size: 24; icon: "close"; tip: qsTr("Cancel"); onClicked: FileOps.cancelAll() }
     }
     Txt { visible: !FileOps.busy; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; dim: true; font.pointSize: 8
@@ -403,6 +404,45 @@ ApplicationWindow {
       Btn { kind: "danger"; text: qsTr("Replace"); onClicked: overwriteDlg.confirm() }
     ]
     function confirm() { const f = onYes; close(); if (f) f() }
+  }
+  Modal {
+    id: conflictDlg
+    readonly property var c: FileOps.conflict
+    property bool forAll: false
+    title: qsTr("«%1» already exists").arg(c.name || ""); icon: "file_copy"
+    Txt { width: parent.width; wrapMode: Text.WrapAnywhere; dim: true; font.pointSize: 9.5; text: conflictDlg.c.folder || "" }
+    Repeater {
+      model: [[qsTr("Existing"), "dst"], [qsTr("New"), "src"]]
+      Row {
+        required property var modelData
+        spacing: 12
+        Txt { width: 100; text: modelData[0]; dim: true; font.pointSize: 9.5 }
+        Txt { font.pointSize: 9.5; text: conflictDlg.describe(modelData[1]) }
+      }
+    }
+    Row {
+      spacing: 10
+      TomoeSwitch { checked: conflictDlg.forAll; onToggled: v => conflictDlg.forAll = v; anchors.verticalCenter: parent.verticalCenter }
+      Txt { text: qsTr("Do the same for the rest"); anchors.verticalCenter: parent.verticalCenter }
+    }
+    buttons: [
+      Btn { kind: "text"; text: qsTr("Cancel"); onClicked: conflictDlg.answer("cancel") },
+      Btn { kind: "tonal"; text: qsTr("Skip"); onClicked: conflictDlg.answer("skip") },
+      Btn { kind: "tonal"; text: qsTr("Keep both"); onClicked: conflictDlg.answer("keep") },
+      Btn { kind: "danger"; text: conflictDlg.c.srcDir && conflictDlg.c.dstDir ? qsTr("Merge") : qsTr("Replace"); onClicked: conflictDlg.answer("overwrite") }
+    ]
+    function describe(side) {
+      if (c.name === undefined) return ""
+      const when = c[side + "Time"].toLocaleString(Qt.locale(), Locale.ShortFormat)
+      return (c[side + "Dir"] ? qsTr("Folder") : G.size(c[side + "Size"])) + " · " + when
+    }
+    function answer(action) { const all = forAll; forAll = false; FileOps.resolveConflict(action, all) }
+    // Escape cancels the job instead of leaving it waiting.
+    onClosed: if (FileOps.conflict.name !== undefined) answer("cancel")
+  }
+  Connections {
+    target: FileOps
+    function onConflictChanged() { if (FileOps.conflict.name !== undefined) conflictDlg.open(); else conflictDlg.close() }
   }
   function confirmOverwrite(name, onYes) { overwriteDlg.name = name; overwriteDlg.onYes = onYes; overwriteDlg.open() }
   Modal {

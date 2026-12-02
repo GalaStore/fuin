@@ -190,14 +190,14 @@
         <translation>Guardar archivo</translation>
     </message>
     <message>
-        <location line="+100"/>
-        <location line="+245"/>
-        <location line="+94"/>
+        <location line="+99"/>
+        <location line="+246"/>
+        <location line="+133"/>
         <source>New folder</source>
         <translation>Nueva carpeta</translation>
     </message>
     <message>
-        <location line="-339"/>
+        <location line="-379"/>
         <source>new.txt</source>
         <translation>nuevo.txt</translation>
     </message>
@@ -218,12 +218,12 @@
     </message>
     <message>
         <location line="+4"/>
-        <location line="+326"/>
+        <location line="+366"/>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
     <message>
-        <location line="-261"/>
+        <location line="-301"/>
         <source>New tab (Ctrl+T)</source>
         <translation>Pestaña nueva (Ctrl+T)</translation>
     </message>
@@ -289,12 +289,12 @@
     </message>
     <message>
         <location line="+24"/>
-        <location line="+187"/>
+        <location line="+227"/>
         <source>Preview</source>
         <translation>Vista previa</translation>
     </message>
     <message>
-        <location line="-187"/>
+        <location line="-227"/>
         <source>AI</source>
         <translation>IA</translation>
     </message>
@@ -315,12 +315,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+115"/>
+        <location line="+155"/>
         <source>%1 items</source>
         <translation>%1 elementos</translation>
     </message>
     <message>
-        <location line="-114"/>
+        <location line="-154"/>
         <source>%1 selected</source>
         <translation>%1 seleccionados</translation>
     </message>
@@ -341,21 +341,32 @@
     </message>
     <message>
         <location line="+5"/>
+        <source>Resume</source>
+        <translation>Reanudar</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <location line="+34"/>
         <location line="+12"/>
         <location line="+19"/>
         <location line="+25"/>
+        <location line="+26"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location line="-87"/>
-        <location line="+105"/>
+        <location line="-113"/>
+        <location line="+144"/>
         <source>%1 changes</source>
         <translation>%1 cambios</translation>
     </message>
     <message>
-        <location line="-105"/>
+        <location line="-144"/>
         <source>clean</source>
         <translation>limpio</translation>
     </message>
@@ -381,12 +392,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+136"/>
+        <location line="+175"/>
         <source>Copy path</source>
         <translation>Copiar ruta</translation>
     </message>
     <message>
-        <location line="-134"/>
+        <location line="-173"/>
         <source>Undo: %1</source>
         <translation>Deshacer: %1</translation>
     </message>
@@ -397,12 +408,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+125"/>
+        <location line="+164"/>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
     <message>
-        <location line="-124"/>
+        <location line="-163"/>
         <source>Settings…</source>
         <translation>Ajustes…</translation>
     </message>
@@ -449,12 +460,12 @@
     <message>
         <location line="+8"/>
         <location line="+11"/>
-        <location line="+81"/>
+        <location line="+120"/>
         <source>Rename</source>
         <translation>Renombrar</translation>
     </message>
     <message>
-        <location line="-92"/>
+        <location line="-131"/>
         <source>New file</source>
         <translation>Nuevo archivo</translation>
     </message>
@@ -480,11 +491,52 @@
     </message>
     <message>
         <location line="+3"/>
+        <location line="+28"/>
         <source>Replace</source>
         <translation>Reemplazar</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-20"/>
+        <source>«%1» already exists</source>
+        <translation>«%1» ya existe</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Existing</source>
+        <translation>Existente</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>New</source>
+        <translation>Nuevo</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Do the same for the rest</source>
+        <translation>Hacer lo mismo con el resto</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Skip</source>
+        <translation>Omitir</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Keep both</source>
+        <translation>Conservar ambos</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Merge</source>
+        <translation>Combinar</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Folder</source>
+        <translation>Carpeta</translation>
+    </message>
+    <message>
+        <location line="+18"/>
         <source>Type</source>
         <translation>Tipo</translation>
     </message>
@@ -928,7 +980,7 @@ Ajustes: %2</translation>
 <context>
     <name>DefaultAppsModel</name>
     <message>
-        <location filename="../src/app/DefaultAppsModel.cpp" line="+149"/>
+        <location filename="../src/app/DefaultAppsModel.cpp" line="+144"/>
         <source>Selected type</source>
         <translation>Tipo seleccionado</translation>
     </message>
@@ -958,7 +1010,7 @@ Ajustes: %2</translation>
         <translation>Audio</translation>
     </message>
     <message>
-        <location line="+74"/>
+        <location line="+72"/>
         <source>Other types</source>
         <translation>Otros tipos</translation>
     </message>
@@ -968,7 +1020,7 @@ Ajustes: %2</translation>
         <translation>No se encontró la aplicación «%1»</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+18"/>
         <source>The system did not apply %1 for %2; check ~/.config/mimeapps.list</source>
         <translation>El sistema no aplicó %1 para %2; revisa ~/.config/mimeapps.list</translation>
     </message>
@@ -976,7 +1028,7 @@ Ajustes: %2</translation>
 <context>
     <name>DefaultAppsPage</name>
     <message>
-        <location filename="../qml/DefaultAppsPage.qml" line="+25"/>
+        <location filename="../qml/DefaultAppsPage.qml" line="+26"/>
         <source>«%1» will open with %2</source>
         <translation>«%1» se abrirá con %2</translation>
     </message>
@@ -1045,14 +1097,83 @@ Ajustes: %2</translation>
     </message>
 </context>
 <context>
+    <name>FileJobRunner</name>
+    <message>
+        <location filename="../src/platform/FileJobRunner.cpp" line="+116"/>
+        <source>«%1»: %2</source>
+        <translation>«%1»: %2</translation>
+    </message>
+    <message>
+        <location line="+222"/>
+        <source>it is inside the item it would replace</source>
+        <translation>está dentro del elemento que reemplazaría</translation>
+    </message>
+    <message>
+        <location line="+124"/>
+        <source>a folder cannot go inside itself</source>
+        <translation>una carpeta no puede ir dentro de sí misma</translation>
+    </message>
+</context>
+<context>
     <name>FileOps</name>
     <message>
-        <location filename="../src/fs/FileOps.cpp" line="+43"/>
+        <location filename="../src/fs/FileOps.cpp" line="+54"/>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Move</source>
+        <translation>Mover</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Rename</source>
+        <translation>Renombrar</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Create folder</source>
+        <translation>Crear carpeta</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Create file</source>
+        <translation>Crear archivo</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Move to the trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Undone</source>
         <translation>Deshecho</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+0"/>
+        <source>Undoing</source>
+        <translation>Deshaciendo</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+19"/>
+        <source>%n s left</source>
+        <translation>
+            <numerusform>queda %n s</numerusform>
+            <numerusform>quedan %n s</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+0"/>
+        <source>%n min left</source>
+        <translation>
+            <numerusform>queda %n min</numerusform>
+            <numerusform>quedan %n min</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+107"/>
         <source>Copying</source>
         <translation>Copiando</translation>
     </message>
@@ -1063,12 +1184,12 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+121"/>
+        <location line="+102"/>
         <source>%1 items copied</source>
         <translation>%1 elementos copiados</translation>
     </message>
     <message>
-        <location line="-110"/>
+        <location line="-94"/>
         <source>Moving</source>
         <translation>Moviendo</translation>
     </message>
@@ -1083,7 +1204,7 @@ Ajustes: %2</translation>
         <translation>%1 elementos movidos</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+8"/>
         <source>Moving to the trash</source>
         <translation>Moviendo a la papelera</translation>
     </message>
@@ -1098,7 +1219,7 @@ Ajustes: %2</translation>
         <translation>%1 elementos a la papelera</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+8"/>
         <source>Deleting</source>
         <translation>Eliminando</translation>
     </message>
@@ -1113,7 +1234,7 @@ Ajustes: %2</translation>
         <translation>%1 elementos eliminados</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+8"/>
         <source>Restoring</source>
         <translation>Restaurando</translation>
     </message>
@@ -1128,7 +1249,7 @@ Ajustes: %2</translation>
         <translation>%1 elementos restaurados</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+5"/>
         <source>Emptying the trash</source>
         <translation>Vaciando la papelera</translation>
     </message>
@@ -1138,7 +1259,7 @@ Ajustes: %2</translation>
         <translation>Papelera vacía</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+15"/>
         <source>Creating folder</source>
         <translation>Creando carpeta</translation>
     </message>
@@ -1148,7 +1269,7 @@ Ajustes: %2</translation>
         <translation>Carpeta creada</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+15"/>
         <source>Creating file</source>
         <translation>Creando archivo</translation>
     </message>
@@ -1158,7 +1279,7 @@ Ajustes: %2</translation>
         <translation>Archivo creado</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+16"/>
         <source>Renaming</source>
         <translation>Renombrando</translation>
     </message>
@@ -1168,7 +1289,7 @@ Ajustes: %2</translation>
         <translation>Renombrado</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+18"/>
         <source>Cut</source>
         <translation>Cortado</translation>
     </message>
@@ -1194,7 +1315,7 @@ Ajustes: %2</translation>
         <translation>No se pudo abrir «%1»: %2</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+4"/>
         <source>Could not open «%1» with %2: it runs in a terminal and «%3» is not installed. Set TerminalApplication in ~/.config/fuinrc or choose another default application.</source>
         <translation>No se pudo abrir «%1» con %2: se ejecuta en un terminal y «%3» no está instalado. Define TerminalApplication en ~/.config/fuinrc o elige otra aplicación por defecto.</translation>
     </message>
@@ -1209,12 +1330,12 @@ Ajustes: %2</translation>
         <translation>No se pudo abrir «%1» con %2: %3</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+54"/>
         <source>No terminal found</source>
         <translation>No se encontró ningún terminal</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+5"/>
         <source>Could not open %1</source>
         <translation>No se pudo abrir %1</translation>
     </message>
@@ -1227,7 +1348,7 @@ Ajustes: %2</translation>
 <context>
     <name>FolderModel</name>
     <message>
-        <location filename="../src/fs/FolderModel.cpp" line="+279"/>
+        <location filename="../src/fs/FolderModel.cpp" line="+257"/>
         <location line="+37"/>
         <source>Trash</source>
         <translation>Papelera</translation>
@@ -1572,7 +1693,7 @@ Ajustes: %2</translation>
 <context>
     <name>Glyphs</name>
     <message>
-        <location filename="../qml/Glyphs.js" line="+42"/>
+        <location filename="../qml/Glyphs.js" line="+56"/>
         <source>Jan</source>
         <translation>ene</translation>
     </message>
@@ -1986,14 +2107,14 @@ Ajustes: %2</translation>
 <context>
     <name>PlacesModel</name>
     <message>
-        <location filename="../src/fs/PlacesModel.cpp" line="+149"/>
+        <location filename="../src/fs/PlacesModel.cpp" line="+143"/>
         <location filename="../qml/Sidebar.qml" line="+41"/>
         <location line="+4"/>
         <source>Other</source>
         <translation>Otros</translation>
     </message>
     <message>
-        <location line="-76"/>
+        <location line="-71"/>
         <source>Places</source>
         <translation>Lugares</translation>
     </message>
@@ -2003,7 +2124,7 @@ Ajustes: %2</translation>
         <translation>Inicio</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+21"/>
         <source>Recent</source>
         <translation>Recientes</translation>
     </message>
@@ -2015,18 +2136,18 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location line="+21"/>
+        <location line="+17"/>
         <source>Drives</source>
         <translation>Discos</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-16"/>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+33"/>
+        <location line="+23"/>
         <source>%1 free of %2</source>
         <translation>%1 libres de %2</translation>
     </message>
@@ -2042,12 +2163,12 @@ Ajustes: %2</translation>
         <translation>Papelera</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+46"/>
         <source>Could not mount: %1</source>
         <translation>No se pudo montar: %1</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+12"/>
         <source>Could not eject: %1</source>
         <translation>No se pudo expulsar: %1</translation>
     </message>
@@ -2057,7 +2178,7 @@ Ajustes: %2</translation>
         <translation>Expulsado. Ya puedes retirarlo.</translation>
     </message>
     <message>
-        <location line="-106"/>
+        <location line="-123"/>
         <source>Desktop</source>
         <translation>Escritorio</translation>
     </message>

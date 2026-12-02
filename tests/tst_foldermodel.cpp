@@ -3,7 +3,6 @@
 #include "platform/FileJobRunner.h"
 
 #include <QAbstractItemModelTester>
-#include <QDBusConnection>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -126,13 +125,11 @@ void touch(const QString &path, qint64 secs)
     utime(QFile::encodeName(path).constData(), &t);
 }
 
-#ifdef FUIN_WITH_KIO
 bool renameFile(const QString &from, const QString &to)
 {
     QSignalSpy done(platform::FileJobRunner::rename(QUrl::fromLocalFile(from), QUrl::fromLocalFile(to)), &platform::Job::finished);
     return done.wait(kTimeout) && done.first().first().toBool();
 }
-#endif
 }
 
 class TestFolderModel : public QObject
@@ -266,11 +263,6 @@ private Q_SLOTS:
 
     void renameLeavesAndEnters()
     {
-#ifndef FUIN_WITH_KIO
-        QSKIP("Needs a FileJobRunner backend (#20)");
-#else
-        if (!QDBusConnection::sessionBus().isConnected())
-            QSKIP("Rename notifications need a D-Bus session bus (run under dbus-run-session)");
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QStringList expected = populate(dir.path(), 100, false);
@@ -295,7 +287,6 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), shown - 1, kTimeout);
         QCOMPARE(m.indexOfUrl(m.path(u"other6"_s)), -1);
         QCOMPARE(m.currentName(), u"file4"_s);
-#endif
     }
 
     void externalChangesKeepSelection()

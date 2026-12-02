@@ -4,17 +4,25 @@
 
 #include <KIO/CopyJob>
 #include <KIO/EmptyTrashJob>
-#include <KIO/FileUndoManager>
 #include <KIO/RestoreJob>
 
 namespace platform::Trash {
 
 Job *trash(const QList<QUrl> &urls)
 {
-    auto *job = KIO::trash(urls);
-    withUi(job);
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash, urls, QUrl(QStringLiteral("trash:/")), job);
-    return wrap(job);
+    auto *kjob = KIO::trash(urls);
+    withUi(kjob);
+    // The trash worker reports where each item went as "trashURL-<path>" metadata.
+    Job *job = wrap(kjob, [kjob] {
+        UrlPairs done;
+        const KIO::MetaData meta = kjob->metaData();
+        for (auto it = meta.cbegin(); it != meta.cend(); ++it)
+            if (it.key().startsWith(QLatin1String("trashURL-")))
+                done.append({QUrl::fromLocalFile(it.key().mid(9)), QUrl(it.value())});
+        return done;
+    });
+    UndoStack::instance()->record(UndoStack::Trash, job);
+    return job;
 }
 
 Job *restore(const QList<QUrl> &trashUrls)
