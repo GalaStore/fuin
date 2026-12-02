@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// File operations through KIO jobs (copy/move/trash/delete/mkdir/rename/restore), progress,
-// undo (KIO::FileUndoManager), clipboard, drag & drop payloads and launching (open / open with /
+// File operations through platform jobs (copy/move/trash/delete/mkdir/rename/restore), progress,
+// undo, clipboard, drag & drop payloads and launching (open / open with /
 // terminal / editor).
 #pragma once
 
@@ -10,7 +10,9 @@
 #include <QStringList>
 #include <QVariantList>
 
-class KJob;
+namespace platform {
+class Job;
+}
 
 class FileOps : public QObject
 {
@@ -76,12 +78,12 @@ Q_SIGNALS:
     void created(const QString &url); // new folder / renamed item: views select it
 
 private:
-    void track(KJob *job, const QString &label, const QString &doneText, bool undoable);
+    void track(platform::Job *job, const QString &label, const QString &doneText, bool undoable);
     void recompute();
     static QList<QUrl> toUrls(const QStringList &urls);
     static QUrl toUrl(const QString &s);
 
-    QSet<KJob *> m_jobs;
+    QSet<platform::Job *> m_jobs;
     QString m_label;
     qreal m_progress = 0;
     QString m_speed;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-// One browsing location: KCoreDirLister-backed listing with live updates, history, selection,
+// One browsing location: platform::DirLister listing with live updates, history, selection,
 // filter-as-you-type, recursive search (fd) and git badges.
 #pragma once
 
-#include <KFileItem>
+#include "../platform/DirLister.h"
+
 #include <QAbstractListModel>
 #include <QCollator>
 #include <QElapsedTimer>
@@ -15,11 +16,9 @@
 #include <QTimer>
 #include <QUrl>
 
-class KCoreDirLister;
-
 // Caches the collation key so lessThan() skips QCollator::compare(); relocatable keeps m_view inserts a memmove.
-struct FolderEntry : KFileItem {
-    FolderEntry(const KFileItem &it, const QCollator &collator);
+struct FolderEntry : platform::FileItem {
+    FolderEntry(const platform::FileItem &it, const QCollator &collator);
     QCollatorSortKey key;
 };
 Q_DECLARE_TYPEINFO(FolderEntry, Q_RELOCATABLE_TYPE);
@@ -147,7 +146,7 @@ public:
     Q_INVOKABLE QStringList selectedPaths() const;
     Q_INVOKABLE QVariantList selectedItems() const;
 
-    KFileItem itemAt(int row) const;
+    platform::FileItem itemAt(int row) const;
     QList<QUrl> selectedUrlList() const;
 
 Q_SIGNALS:
@@ -165,16 +164,16 @@ Q_SIGNALS:
 private:
     void open(const QUrl &url, bool pushHistory);
     void rebuild();
-    bool accepts(const KFileItem &it) const;
+    bool accepts(const platform::FileItem &it) const;
     bool lessThan(const FolderEntry &a, const FolderEntry &b) const;
-    void onNewItems(const KFileItemList &items);
+    void onNewItems(const platform::FileItemList &items);
     void mergePending();
     void insertSorted(QList<FolderEntry> &batch);
     void removeViewRows(const QList<int> &rows);
     void resortRows(QList<int> rows);
     void reorder(const QList<int> &order);
-    void onDeleted(const KFileItemList &items);
-    void onRefresh(const QList<QPair<KFileItem, KFileItem>> &items);
+    void onDeleted(const platform::FileItemList &items);
+    void onRefresh(const QList<QPair<platform::FileItem, platform::FileItem>> &items);
     void onCompleted();
     void runSearch();
     void scanGit();
@@ -182,9 +181,9 @@ private:
     void updateRepo();
     void emitSelectionRoles();
     void applyPendingSelect();
-    QVariant roleValue(const KFileItem &it, int role) const;
+    QVariant roleValue(const platform::FileItem &it, int role) const;
 
-    KCoreDirLister *m_lister = nullptr;
+    platform::DirLister *m_lister = nullptr;
     QUrl m_url;
     QList<QUrl> m_history;
     int m_histIdx = -1;

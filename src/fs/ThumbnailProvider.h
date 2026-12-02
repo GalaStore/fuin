@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// image://thumb/<percent-encoded url>@<mtime> -> KIO::PreviewJob thumbnail (freedesktop cache aware).
+// image://thumb/<percent-encoded url>@<mtime> -> platform::Thumbnailer thumbnail.
 #pragma once
 
 #include <QQuickAsyncImageProvider>

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Platform abstraction layer (`src/platform/`) with small interfaces for listing folders, file jobs and undo, the trash,
+  the clipboard, launching and default applications, drives and thumbnails. The new CMake option `FUIN_WITH_KIO`
+  (default `ON` on Linux, forced `OFF` elsewhere) selects the KIO backend in `src/platform/kio/`; with `OFF` KDE
+  Frameworks are not searched and only the platform layer and the tests that need nothing else are built, until the
+  native backends land ([#16](https://github.com/GalaStore/fuin/issues/16)).
+- CI builds and tests with `FUIN_WITH_KIO=OFF` on an Arch image without any KDE Frameworks packages.
+
+### Changed
+
+- KIO, KService and Solid are no longer used outside `src/platform/kio/`: `FolderModel`, `FileOps`, `PlacesModel`,
+  the default apps page and the thumbnail provider go through the platform interfaces. Behaviour is unchanged
+  ([#16](https://github.com/GalaStore/fuin/issues/16)).
+
 ## [0.3.1] - 2026-11-26
 
 ### Added

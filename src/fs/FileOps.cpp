@@ -2,27 +2,11 @@
 #include "FileOps.h"
 #include "../app/Config.h"
 #include "../app/Format.h"
+#include "../platform/Clipboard.h"
+#include "../platform/DefaultApps.h"
+#include "../platform/Launcher.h"
 #include "../platform/Terminal.h"
-
-#include <KApplicationTrader>
-#include <KConfigGroup>
-#include <KFileItem>
-#include <KIO/ApplicationLauncherJob>
-#include <KIO/CopyJob>
-#include <KIO/DeleteJob>
-#include <KIO/EmptyTrashJob>
-#include <KIO/FileUndoManager>
-#include <KIO/JobUiDelegate>
-#include <KIO/JobUiDelegateFactory>
-#include <KIO/MkdirJob>
-#include <KIO/OpenUrlJob>
-#include <KIO/Paste>
-#include <KIO/RestoreJob>
-#include <KIO/SimpleJob>
-#include <KIO/StoredTransferJob>
-#include <KService>
-#include <KSharedConfig>
-#include <KUrlMimeData>
+#include "../platform/Trash.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -38,10 +22,9 @@
 FileOps::FileOps(QObject *parent)
     : QObject(parent)
 {
-    auto *undo = KIO::FileUndoManager::self();
-    connect(undo, &KIO::FileUndoManager::undoAvailable, this, &FileOps::undoChanged);
-    connect(undo, &KIO::FileUndoManager::undoTextChanged, this, &FileOps::undoChanged);
-    connect(undo, &KIO::FileUndoManager::undoJobFinished, this, [this] {
+    auto *undo = platform::UndoStack::instance();
+    connect(undo, &platform::UndoStack::changed, this, &FileOps::undoChanged);
+    connect(undo, &platform::UndoStack::undone, this, [this] {
         Q_EMIT notify(tr("Undone"), QStringLiteral("ok"), false);
     });
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &FileOps::clipboardChanged);
@@ -64,13 +47,13 @@ QList<QUrl> FileOps::toUrls(const QStringList &urls)
     return out;
 }
 
-bool FileOps::canUndo() const { return KIO::FileUndoManager::self()->isUndoAvailable(); }
-QString FileOps::undoText() const { return KIO::FileUndoManager::self()->undoText(); }
+bool FileOps::canUndo() const { return platform::UndoStack::instance()->canUndo(); }
+QString FileOps::undoText() const { return platform::UndoStack::instance()->text(); }
 
 void FileOps::undo()
 {
     if (canUndo())
-        KIO::FileUndoManager::self()->undo();
+        platform::UndoStack::instance()->undo();
 }
 
 QString FileOps::humanSize(double bytes) const
@@ -80,30 +63,24 @@ QString FileOps::humanSize(double bytes) const
 
 // ---------------------------------------------------------------- job tracking
 
-void FileOps::track(KJob *job, const QString &label, const QString &doneText, bool undoable)
+void FileOps::track(platform::Job *job, const QString &label, const QString &doneText, bool undoable)
 {
     job->setProperty("fuinLabel", label);
     m_jobs.insert(job);
-    connect(job, &KJob::percentChanged, this, &FileOps::recompute);
-    connect(job, &KJob::speed, this, [this](KJob *, unsigned long bps) {
-        m_speed = bps ? Format::dataSize(qint64(bps)) + QStringLiteral("/s") : QString();
+    connect(job, &platform::Job::percentChanged, this, &FileOps::recompute);
+    connect(job, &platform::Job::speed, this, [this](qint64 bps) {
+        m_speed = bps ? Format::dataSize(bps) + QStringLiteral("/s") : QString();
         Q_EMIT progressChanged();
     });
-    if (auto *cj = qobject_cast<KIO::CopyJob *>(job)) {
-        connect(cj, &KIO::CopyJob::copying, this, [this, cj, label](KIO::Job *, const QUrl &src, const QUrl &) {
-            cj->setProperty("fuinLabel", label + QStringLiteral(" · ") + src.fileName());
-            recompute();
-        });
-        connect(cj, &KIO::CopyJob::moving, this, [this, cj, label](KIO::Job *, const QUrl &src, const QUrl &) {
-            cj->setProperty("fuinLabel", label + QStringLiteral(" · ") + src.fileName());
-            recompute();
-        });
-    }
-    connect(job, &KJob::result, this, [this, job, doneText, undoable] {
+    connect(job, &platform::Job::processing, this, [this, job, label](const QUrl &src) {
+        job->setProperty("fuinLabel", label + QStringLiteral(" · ") + src.fileName());
+        recompute();
+    });
+    connect(job, &platform::Job::finished, this, [this, job, doneText, undoable](bool ok, const QString &error) {
         m_jobs.remove(job);
-        if (job->error() && job->error() != KJob::KilledJobError)
-            Q_EMIT notify(job->errorString(), QStringLiteral("error"), false);
-        else if (!job->error() && !doneText.isEmpty())
+        if (!error.isEmpty())
+            Q_EMIT notify(error, QStringLiteral("error"), false);
+        else if (ok && !doneText.isEmpty())
             Q_EMIT notify(doneText, QStringLiteral("ok"), undoable);
         recompute();
     });
@@ -118,7 +95,7 @@ void FileOps::recompute()
         m_speed.clear();
     } else {
         qreal sum = 0;
-        for (KJob *j : std::as_const(m_jobs))
+        for (const platform::Job *j : std::as_const(m_jobs))
             sum += j->percent();
         m_progress = sum / (100.0 * m_jobs.size());
         m_label = (*m_jobs.cbegin())->property("fuinLabel").toString();
@@ -129,19 +106,13 @@ void FileOps::recompute()
 void FileOps::cancelAll()
 {
     const auto jobs = m_jobs;
-    for (KJob *j : jobs)
-        j->kill(KJob::EmitResult);
+    for (platform::Job *j : jobs)
+        j->cancel();
 }
 
 static QString countText(int n, const QString &one, const QString &many)
 {
     return n == 1 ? one : many.arg(n);
-}
-
-static void withUi(KJob *job)
-{
-    // Default KIO UI delegate: conflict ("already exists") dialogs, auth prompts, error handling.
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoWarningHandlingEnabled, nullptr));
 }
 
 // ---------------------------------------------------------------- operations
@@ -151,10 +122,7 @@ void FileOps::copy(const QStringList &urls, const QString &destDir)
     const QList<QUrl> src = toUrls(urls);
     if (src.isEmpty())
         return;
-    auto *job = KIO::copy(src, toUrl(destDir));
-    withUi(job);
-    KIO::FileUndoManager::self()->recordCopyJob(job);
-    track(job, tr("Copying"), countText(int(src.size()), tr("Copied"), tr("%1 items copied")), true);
+    track(platform::FileJobRunner::copy(src, toUrl(destDir)), tr("Copying"), countText(int(src.size()), tr("Copied"), tr("%1 items copied")), true);
 }
 
 void FileOps::move(const QStringList &urls, const QString &destDir)
@@ -162,10 +130,7 @@ void FileOps::move(const QStringList &urls, const QString &destDir)
     const QList<QUrl> src = toUrls(urls);
     if (src.isEmpty())
         return;
-    auto *job = KIO::move(src, toUrl(destDir));
-    withUi(job);
-    KIO::FileUndoManager::self()->recordCopyJob(job);
-    track(job, tr("Moving"), countText(int(src.size()), tr("Moved"), tr("%1 items moved")), true);
+    track(platform::FileJobRunner::move(src, toUrl(destDir)), tr("Moving"), countText(int(src.size()), tr("Moved"), tr("%1 items moved")), true);
 }
 
 void FileOps::trash(const QStringList &urls)
@@ -173,10 +138,7 @@ void FileOps::trash(const QStringList &urls)
     const QList<QUrl> src = toUrls(urls);
     if (src.isEmpty())
         return;
-    auto *job = KIO::trash(src);
-    withUi(job);
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash, src, QUrl(QStringLiteral("trash:/")), job);
-    track(job, tr("Moving to the trash"), countText(int(src.size()), tr("Moved to the trash"), tr("%1 items moved to the trash")), true);
+    track(platform::Trash::trash(src), tr("Moving to the trash"), countText(int(src.size()), tr("Moved to the trash"), tr("%1 items moved to the trash")), true);
 }
 
 void FileOps::deleteForever(const QStringList &urls)
@@ -184,9 +146,7 @@ void FileOps::deleteForever(const QStringList &urls)
     const QList<QUrl> src = toUrls(urls);
     if (src.isEmpty())
         return;
-    auto *job = KIO::del(src);
-    withUi(job);
-    track(job, tr("Deleting"), countText(int(src.size()), tr("Deleted"), tr("%1 items deleted")), false);
+    track(platform::FileJobRunner::del(src), tr("Deleting"), countText(int(src.size()), tr("Deleted"), tr("%1 items deleted")), false);
 }
 
 void FileOps::restore(const QStringList &trashUrls)
@@ -194,16 +154,12 @@ void FileOps::restore(const QStringList &trashUrls)
     const QList<QUrl> src = toUrls(trashUrls);
     if (src.isEmpty())
         return;
-    auto *job = KIO::restoreFromTrash(src);
-    withUi(job);
-    track(job, tr("Restoring"), countText(int(src.size()), tr("Restored"), tr("%1 items restored")), false);
+    track(platform::Trash::restore(src), tr("Restoring"), countText(int(src.size()), tr("Restored"), tr("%1 items restored")), false);
 }
 
 void FileOps::emptyTrash()
 {
-    auto *job = KIO::emptyTrash();
-    withUi(job);
-    track(job, tr("Emptying the trash"), tr("Trash emptied"), false);
+    track(platform::Trash::empty(), tr("Emptying the trash"), tr("Trash emptied"), false);
 }
 
 void FileOps::mkdir(const QString &dirUrl, const QString &name)
@@ -213,11 +169,9 @@ void FileOps::mkdir(const QString &dirUrl, const QString &name)
         return;
     QUrl u = toUrl(dirUrl);
     u.setPath(u.path() + (u.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + n);
-    auto *job = KIO::mkdir(u);
-    withUi(job);
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, u, job);
-    connect(job, &KJob::result, this, [this, job, u] {
-        if (!job->error())
+    auto *job = platform::FileJobRunner::mkdir(u);
+    connect(job, &platform::Job::finished, this, [this, u](bool ok) {
+        if (ok)
             Q_EMIT created(u.toString());
     });
     track(job, tr("Creating folder"), tr("Folder created"), true);
@@ -230,11 +184,9 @@ void FileOps::newFile(const QString &dirUrl, const QString &name)
         return;
     QUrl u = toUrl(dirUrl);
     u.setPath(u.path() + (u.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + n);
-    auto *job = KIO::storedPut(QByteArray(), u, -1, KIO::HideProgressInfo);
-    withUi(job);
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Put, {}, u, job);
-    connect(job, &KJob::result, this, [this, job, u] {
-        if (!job->error())
+    auto *job = platform::FileJobRunner::newFile(u);
+    connect(job, &platform::Job::finished, this, [this, u](bool ok) {
+        if (ok)
             Q_EMIT created(u.toString());
     });
     track(job, tr("Creating file"), tr("File created"), true);
@@ -248,11 +200,9 @@ void FileOps::rename(const QString &url, const QString &newName)
         return;
     QUrl dst = src.adjusted(QUrl::RemoveFilename);
     dst.setPath(dst.path() + n);
-    auto *job = KIO::moveAs(src, dst, KIO::HideProgressInfo);
-    withUi(job);
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {src}, dst, job);
-    connect(job, &KJob::result, this, [this, job, dst] {
-        if (!job->error())
+    auto *job = platform::FileJobRunner::rename(src, dst);
+    connect(job, &platform::Job::finished, this, [this, dst](bool ok) {
+        if (ok)
             Q_EMIT created(dst.toString());
     });
     track(job, tr("Renaming"), tr("Renamed"), true);
@@ -266,8 +216,7 @@ void FileOps::setClipboard(const QStringList &urls, bool cut)
     if (list.isEmpty())
         return;
     auto *md = new QMimeData;
-    KUrlMimeData::setUrls(list, list, md);
-    KIO::setClipboardDataCut(md, cut);
+    platform::Clipboard::setUrls(md, list, cut);
     // Also plain text paths, handy for terminals/editors.
     QStringList paths;
     for (const QUrl &u : list)
@@ -285,7 +234,7 @@ QStringList FileOps::clipboardUrls() const
     const QMimeData *md = QApplication::clipboard()->mimeData();
     if (!md)
         return out;
-    for (const QUrl &u : KUrlMimeData::urlsFromMimeData(md))
+    for (const QUrl &u : platform::Clipboard::urls(md))
         out << u.toString();
     return out;
 }
@@ -295,7 +244,7 @@ int FileOps::clipboardCount() const { return int(clipboardUrls().size()); }
 bool FileOps::clipboardCut() const
 {
     const QMimeData *md = QApplication::clipboard()->mimeData();
-    return md && KIO::isClipboardDataCut(md);
+    return md && platform::Clipboard::isCut(md);
 }
 
 void FileOps::paste(const QString &destDir)
@@ -303,7 +252,7 @@ void FileOps::paste(const QString &destDir)
     const QMimeData *md = QApplication::clipboard()->mimeData();
     if (!md)
         return;
-    const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(md);
+    const QList<QUrl> urls = platform::Clipboard::urls(md);
     if (urls.isEmpty()) {
         Q_EMIT notify(tr("There are no files on the clipboard"), QStringLiteral("info"), false);
         return;
@@ -311,7 +260,7 @@ void FileOps::paste(const QString &destDir)
     QStringList s;
     for (const QUrl &u : urls)
         s << u.toString();
-    if (KIO::isClipboardDataCut(md)) {
+    if (platform::Clipboard::isCut(md)) {
         move(s, destDir);
         QApplication::clipboard()->clear();
     } else {
@@ -357,73 +306,57 @@ void FileOps::drop(const QStringList &urls, const QString &destDir, const QStrin
 // ---------------------------------------------------------------- launching
 
 // Human-readable reason for a failed open: names the file and the application, and spells out
-// the common "Terminal=true app but no usable terminal" case instead of KIO's generic text.
-static QString openErrorText(const QUrl &url, const QString &mimeType, const QString &kioError)
+// the common "Terminal=true app but no usable terminal" case instead of the launcher's generic text.
+static QString openErrorText(const QUrl &url, const QString &mimeType, const QString &error)
 {
     const QString file = url.fileName().isEmpty() ? url.toDisplayString(QUrl::PreferLocalFile) : url.fileName();
-    const KService::Ptr app = mimeType.isEmpty() ? KService::Ptr() : KApplicationTrader::preferredService(mimeType);
+    const auto app = mimeType.isEmpty() ? std::nullopt : platform::DefaultApps::preferred(mimeType);
     if (!app)
-        return FileOps::tr("Could not open «%1»: %2").arg(file, kioError);
-    if (app->terminal()) {
-        const KConfigGroup general(KSharedConfig::openConfig(), QStringLiteral("General"));
-        const QString terminal = QProcess::splitCommand(general.readPathEntry("TerminalApplication", QStringLiteral("konsole"))).value(0);
+        return FileOps::tr("Could not open «%1»: %2").arg(file, error);
+    if (app->terminal) {
+        const QString terminal = platform::Launcher::terminal();
         if (terminal.isEmpty() || QStandardPaths::findExecutable(terminal).isEmpty())
             return FileOps::tr("Could not open «%1» with %2: it runs in a terminal and «%3» is not installed. "
                                "Set TerminalApplication in ~/.config/fuinrc or choose another default application.")
-                .arg(file, app->name(), terminal.isEmpty() ? FileOps::tr("(none)") : terminal);
+                .arg(file, app->name, terminal.isEmpty() ? FileOps::tr("(none)") : terminal);
     }
-    return FileOps::tr("Could not open «%1» with %2: %3").arg(file, app->name(), kioError);
+    return FileOps::tr("Could not open «%1» with %2: %3").arg(file, app->name, error);
 }
 
 void FileOps::open(const QString &url)
 {
     const QUrl target = toUrl(url);
-    auto *job = new KIO::OpenUrlJob(target);
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->setRunExecutables(false);
-    job->setShowOpenOrExecuteDialog(true);
     auto mimeType = std::make_shared<QString>();
-    connect(job, &KIO::OpenUrlJob::mimeTypeFound, this, [mimeType](const QString &mime) {
-        *mimeType = mime;
-        Config::instance()->noteOpenedMimeType(mime);
-    });
-    connect(job, &KJob::result, this, [this, job, target, mimeType] {
-        if (job->error() && job->error() != KJob::KilledJobError)
-            Q_EMIT notify(openErrorText(target, *mimeType, job->errorString()), QStringLiteral("error"), false);
-    });
-    job->start();
+    platform::Launcher::open(
+        target, this,
+        [mimeType](const QString &mime) {
+            *mimeType = mime;
+            Config::instance()->noteOpenedMimeType(mime);
+        },
+        [this, target, mimeType](const QString &error) {
+            Q_EMIT notify(openErrorText(target, *mimeType, error), QStringLiteral("error"), false);
+        });
 }
 
 QVariantList FileOps::openWithApps(const QString &mimeType) const
 {
     QVariantList out;
-    const KService::List apps = KApplicationTrader::queryByMimeType(mimeType);
-    for (const KService::Ptr &s : apps) {
+    for (const platform::App &a : platform::DefaultApps::forMimeType(mimeType)) {
         if (out.size() >= 12)
             break;
-        out << QVariantMap{{QStringLiteral("id"), s->storageId()}, {QStringLiteral("name"), s->name()}, {QStringLiteral("icon"), s->icon()}};
+        out << QVariantMap{{QStringLiteral("id"), a.id}, {QStringLiteral("name"), a.name}, {QStringLiteral("icon"), a.icon}};
     }
     return out;
 }
 
 void FileOps::openWith(const QString &storageId, const QStringList &urls)
 {
-    const KService::Ptr service = KService::serviceByStorageId(storageId);
-    if (!service)
-        return;
-    auto *job = new KIO::ApplicationLauncherJob(service);
-    job->setUrls(toUrls(urls));
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->start();
+    platform::Launcher::openWith(storageId, toUrls(urls));
 }
 
 void FileOps::openWithDialog(const QStringList &urls)
 {
-    // An ApplicationLauncherJob without a service shows KIO's "Open With" dialog.
-    auto *job = new KIO::ApplicationLauncherJob();
-    job->setUrls(toUrls(urls));
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->start();
+    platform::Launcher::openWithDialog(toUrls(urls));
 }
 
 bool FileOps::hasProgram(const QString &name) const

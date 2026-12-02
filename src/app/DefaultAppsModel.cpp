@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: MIT
 #include "DefaultAppsModel.h"
 #include "Config.h"
-
-#include <KApplicationTrader>
-#include <KService>
-#include <KSycoca>
+#include "../platform/DefaultApps.h"
 
 #include <QFileInfo>
 #include <QIcon>
 #include <QMimeDatabase>
-#include <QProcess>
 #include <QSet>
-#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -113,28 +108,28 @@ DefaultAppsModel::Entry DefaultAppsModel::makeEntry(const QString &mimeType, con
 
 void DefaultAppsModel::resolveApps(Entry &e) const
 {
-    const KService::Ptr preferred = KApplicationTrader::preferredService(e.mimeType);
-    KService::List apps = KApplicationTrader::queryByMimeType(e.mimeType);
-    if (preferred && std::none_of(apps.cbegin(), apps.cend(), [&](const KService::Ptr &s) { return s->storageId() == preferred->storageId(); }))
-        apps.prepend(preferred);
-    e.defaultId = preferred ? preferred->storageId() : QString();
-    e.defaultName = preferred ? preferred->name() : QString();
-    e.defaultIcon = preferred ? preferred->icon() : QString();
-    e.defaultTerminal = preferred && preferred->terminal();
+    const auto preferred = platform::DefaultApps::preferred(e.mimeType);
+    QList<platform::App> apps = platform::DefaultApps::forMimeType(e.mimeType);
+    if (preferred && std::none_of(apps.cbegin(), apps.cend(), [&](const platform::App &a) { return a.id == preferred->id; }))
+        apps.prepend(*preferred);
+    e.defaultId = preferred ? preferred->id : QString();
+    e.defaultName = preferred ? preferred->name : QString();
+    e.defaultIcon = preferred ? preferred->icon : QString();
+    e.defaultTerminal = preferred && preferred->terminal;
     e.apps.clear();
-    for (const KService::Ptr &s : std::as_const(apps)) {
-        e.apps << QVariantMap{{QStringLiteral("id"), s->storageId()},
-                              {QStringLiteral("name"), s->name()},
-                              {QStringLiteral("genericName"), s->genericName()},
-                              {QStringLiteral("icon"), s->icon()},
-                              {QStringLiteral("terminal"), s->terminal()},
-                              {QStringLiteral("isDefault"), s->storageId() == e.defaultId}};
+    for (const platform::App &a : std::as_const(apps)) {
+        e.apps << QVariantMap{{QStringLiteral("id"), a.id},
+                              {QStringLiteral("name"), a.name},
+                              {QStringLiteral("genericName"), a.genericName},
+                              {QStringLiteral("icon"), a.icon},
+                              {QStringLiteral("terminal"), a.terminal},
+                              {QStringLiteral("isDefault"), a.id == e.defaultId}};
     }
 }
 
 void DefaultAppsModel::reload()
 {
-    KSycoca::self()->ensureCacheValid();
+    platform::DefaultApps::sync();
     const QMimeDatabase db;
     QList<Entry> all;
     QSet<QString> seen;
@@ -171,9 +166,7 @@ void DefaultAppsModel::reload()
         for (const QMimeType &mt : everything) {
             if (!mt.name().startsWith(prefix) || mt.globPatterns().isEmpty() || seen.contains(mt.name()))
                 continue;
-            const KService::List apps = KApplicationTrader::queryByMimeType(mt.name());
-            const bool declared = std::any_of(apps.cbegin(), apps.cend(), [&](const KService::Ptr &s) { return s->mimeTypes().contains(mt.name()); });
-            if (!declared)
+            if (platform::DefaultApps::forMimeType(mt.name(), true).isEmpty())
                 continue;
             seen.insert(mt.name());
             group << makeEntry(mt.name(), section);
@@ -280,46 +273,24 @@ QString DefaultAppsModel::mimeTypeAt(int row) const
 
 bool DefaultAppsModel::setDefault(const QString &mimeType, const QString &storageId)
 {
-    const KService::Ptr service = KService::serviceByStorageId(storageId);
-    if (mimeType.isEmpty() || !service || !service->isValid()) {
+    const auto app = platform::DefaultApps::find(storageId);
+    if (mimeType.isEmpty() || !app) {
         Q_EMIT failed(tr("Application «%1» not found").arg(storageId));
         return false;
     }
-    // Writes [Default Applications] in ~/.config/mimeapps.list (shared with every XDG app).
-    KApplicationTrader::setPreferredService(mimeType, service);
-
     m_busy = true;
     Q_EMIT busyChanged();
-    const QString name = service->name();
-    const QString kbuildsycoca = QStandardPaths::findExecutable(QStringLiteral("kbuildsycoca6"));
-    if (kbuildsycoca.isEmpty()) {
-        finishSycocaRefresh(mimeType, name); // ensureCacheValid() rebuilds in-process
-        return true;
-    }
-    // Rebuild the user's KSycoca out of process so the UI stays responsive.
-    auto *proc = new QProcess(this);
-    connect(proc, &QProcess::finished, this, [this, proc, mimeType, name] {
-        proc->deleteLater();
-        finishSycocaRefresh(mimeType, name);
-    });
-    connect(proc, &QProcess::errorOccurred, this, [this, proc, mimeType, name](QProcess::ProcessError err) {
-        if (err != QProcess::FailedToStart)
-            return;
-        proc->deleteLater();
-        finishSycocaRefresh(mimeType, name);
-    });
-    proc->start(kbuildsycoca, {});
+    platform::DefaultApps::setPreferred(mimeType, storageId, this, [this, mimeType, name = app->name] { finishSetDefault(mimeType, name); });
     return true;
 }
 
-void DefaultAppsModel::finishSycocaRefresh(const QString &mimeType, const QString &appName)
+void DefaultAppsModel::finishSetDefault(const QString &mimeType, const QString &appName)
 {
-    KSycoca::self()->ensureCacheValid();
     refreshApps();
     m_busy = false;
     Q_EMIT busyChanged();
-    const KService::Ptr now = KApplicationTrader::preferredService(mimeType);
-    if (now && now->name() == appName)
+    const auto now = platform::DefaultApps::preferred(mimeType);
+    if (now && now->name == appName)
         Q_EMIT defaultChanged(mimeType, appName);
     else
         Q_EMIT failed(tr("The system did not apply %1 for %2; check ~/.config/mimeapps.list").arg(appName, mimeType));

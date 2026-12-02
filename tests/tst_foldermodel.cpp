@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "fs/FolderModel.h"
-
-#include <KIO/SimpleJob>
+#include "platform/FileJobRunner.h"
 
 #include <QAbstractItemModelTester>
 #include <QDBusConnection>
@@ -127,9 +126,10 @@ void touch(const QString &path, qint64 secs)
     utime(QFile::encodeName(path).constData(), &t);
 }
 
-bool kioRename(const QString &from, const QString &to)
+bool renameFile(const QString &from, const QString &to)
 {
-    return KIO::rename(QUrl::fromLocalFile(from), QUrl::fromLocalFile(to), KIO::HideProgressInfo)->exec();
+    QSignalSpy done(platform::FileJobRunner::rename(QUrl::fromLocalFile(from), QUrl::fromLocalFile(to)), &platform::Job::finished);
+    return done.wait(kTimeout) && done.first().first().toBool();
 }
 }
 
@@ -265,7 +265,7 @@ private Q_SLOTS:
     void renameLeavesAndEnters()
     {
         if (!QDBusConnection::sessionBus().isConnected())
-            QSKIP("KIO rename notifications need a D-Bus session bus (run under dbus-run-session)");
+            QSKIP("Rename notifications need a D-Bus session bus (run under dbus-run-session)");
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QStringList expected = populate(dir.path(), 100, false);
@@ -273,20 +273,20 @@ private Q_SLOTS:
         QVERIFY(m.list(dir.path()));
         m.select({u"file2"_s, u"file4"_s}, u"file4"_s);
 
-        QVERIFY(kioRename(m.path(u"file2"_s), m.path(u".file2"_s)));
+        QVERIFY(renameFile(m.path(u"file2"_s), m.path(u".file2"_s)));
         QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), int(expected.size()) - 1, kTimeout);
         QCOMPARE(m.indexOfUrl(m.path(u"file2"_s)), -1);
         QCOMPARE(m.selectedNames(), QSet<QString>{u"file4"_s});
         QCOMPARE(m.currentName(), u"file4"_s);
 
-        QVERIFY(kioRename(m.path(u".file2"_s), m.path(u"file2"_s)));
+        QVERIFY(renameFile(m.path(u".file2"_s), m.path(u"file2"_s)));
         QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), int(expected.size()), kTimeout);
         QCOMPARE(m.names(), expected);
 
         m.setFilter(u"file"_s);
         m.setCurrentIndex(m.indexOfUrl(m.path(u"file4"_s)));
         const int shown = m.rowCount();
-        QVERIFY(kioRename(m.path(u"file6"_s), m.path(u"other6"_s)));
+        QVERIFY(renameFile(m.path(u"file6"_s), m.path(u"other6"_s)));
         QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), shown - 1, kTimeout);
         QCOMPARE(m.indexOfUrl(m.path(u"other6"_s)), -1);
         QCOMPARE(m.currentName(), u"file4"_s);

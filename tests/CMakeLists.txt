@@ -2,22 +2,9 @@
 find_package(Qt6 REQUIRED COMPONENTS Test DBus)
 
 set(S ${PROJECT_SOURCE_DIR}/src)
-add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp ${S}/fs/FileKind.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp ${S}/platform/Terminal.cpp)
-target_include_directories(fuin_foldermodel PUBLIC ${S})
-target_compile_definitions(fuin_foldermodel PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
-target_compile_options(fuin_foldermodel PUBLIC ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin_foldermodel PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent KF6::KIOCore)
-
-add_executable(tst_foldermodel tst_foldermodel.cpp)
-target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
-add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
-
-add_executable(tst_secretguard tst_secretguard.cpp)
-target_link_libraries(tst_secretguard PRIVATE fuin_foldermodel Qt6::Test)
-add_test(NAME tst_secretguard COMMAND tst_secretguard)
 
 add_executable(tst_terminal tst_terminal.cpp)
-target_link_libraries(tst_terminal PRIVATE fuin_foldermodel Qt6::Test)
+target_link_libraries(tst_terminal PRIVATE fuin_platform Qt6::Test)
 add_test(NAME tst_terminal COMMAND tst_terminal)
 
 add_executable(tst_icons tst_icons.cpp)
@@ -34,6 +21,24 @@ target_link_libraries(tst_dragdrop PRIVATE Qt6::Quick Qt6::Test)
 target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML="${CMAKE_CURRENT_SOURCE_DIR}/dragdrop.qml")
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(NOT FUIN_WITH_KIO)
+    return()
+endif()
+
+add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp ${S}/fs/FileKind.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
+target_include_directories(fuin_foldermodel PUBLIC ${S})
+target_compile_definitions(fuin_foldermodel PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
+target_compile_options(fuin_foldermodel PUBLIC ${FUIN_WARNING_FLAGS})
+target_link_libraries(fuin_foldermodel PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent fuin_platform)
+
+add_executable(tst_foldermodel tst_foldermodel.cpp)
+target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
+add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
+
+add_executable(tst_secretguard tst_secretguard.cpp)
+target_link_libraries(tst_secretguard PRIVATE fuin_foldermodel Qt6::Test)
+add_test(NAME tst_secretguard COMMAND tst_secretguard)
 
 add_executable(tst_config tst_config.cpp)
 target_link_libraries(tst_config PRIVATE fuin_foldermodel Qt6::Test)

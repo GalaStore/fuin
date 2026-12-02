@@ -17,19 +17,25 @@ jobs:
       fail-fast: false
       matrix:
         parquet: [ON, OFF]
+        kio: [ON]
+        include:
+          - parquet: OFF
+            kio: OFF
     steps:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja extra-cmake-modules \
-            qt6-base qt6-declarative qt6-svg qt6-tools kio solid kcoreaddons kservice syntax-highlighting xdg-desktop-portal \
+            qt6-base qt6-declarative qt6-svg qt6-tools xdg-desktop-portal \
+            $([ "${{ matrix.kio }}" = ON ] && echo kio solid kcoreaddons kservice syntax-highlighting) \
             $([ "${{ matrix.parquet }}" = ON ] && echo arrow)
       - uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_WITH_PARQUET=${{ matrix.parquet }} -DFUIN_BUILD_TESTS=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_WITH_PARQUET=${{ matrix.parquet }} -DFUIN_WITH_KIO=${{ matrix.kio }} -DFUIN_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build
       - name: Tests
         # The rename test needs a session bus for KIO's change notifications.
         run: dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
       - name: Install into a staging dir
+        if: matrix.kio == 'ON'
         run: DESTDIR=$PWD/stage cmake --install build --prefix /usr && find stage -type f

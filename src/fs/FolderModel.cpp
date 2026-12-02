@@ -4,10 +4,6 @@
 #include "../app/Config.h"
 #include "FileKind.h"
 
-#include <KCoreDirLister>
-#include <KIO/Job>
-#include <KIO/UDSEntry>
-
 #include <QDir>
 #include <QDirIterator>
 #include <QElapsedTimer>
@@ -20,7 +16,9 @@
 
 #include <algorithm>
 #include <numeric>
-#include <sys/stat.h>
+
+using platform::FileItem;
+using platform::FileItemList;
 
 Q_LOGGING_CATEGORY(lcFolderTiming, "fuin.folder.timing", QtWarningMsg)
 
@@ -29,21 +27,6 @@ constexpr int kMaxResults = 2000;
 constexpr int kMaxDirtyChecks = 40;
 constexpr qsizetype kMaxInsertRuns = 8;
 constexpr qsizetype kMaxInsertRows = 256;
-
-KFileItem itemForLocalPath(const QString &path)
-{
-    const QFileInfo fi(path);
-    KIO::UDSEntry e;
-    e.fastInsert(KIO::UDSEntry::UDS_NAME, fi.fileName());
-    e.fastInsert(KIO::UDSEntry::UDS_LOCAL_PATH, fi.absoluteFilePath());
-    e.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, fi.isDir() ? S_IFDIR : S_IFREG);
-    e.fastInsert(KIO::UDSEntry::UDS_SIZE, fi.isDir() ? 0 : fi.size());
-    e.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, fi.lastModified().toSecsSinceEpoch());
-    e.fastInsert(KIO::UDSEntry::UDS_ACCESS, 0644);
-    if (fi.isSymLink())
-        e.fastInsert(KIO::UDSEntry::UDS_LINK_DEST, fi.symLinkTarget());
-    return KFileItem(e, QUrl::fromLocalFile(fi.absoluteFilePath()));
-}
 
 QString readGitHead(const QString &dir)
 {
@@ -70,53 +53,49 @@ QString readGitHead(const QString &dir)
 }
 }
 
-FolderEntry::FolderEntry(const KFileItem &it, const QCollator &collator)
-    : KFileItem(it)
+FolderEntry::FolderEntry(const FileItem &it, const QCollator &collator)
+    : FileItem(it)
     , key(collator.sortKey(it.text()))
 {
 }
 
 FolderModel::FolderModel(QObject *parent)
     : QAbstractListModel(parent)
-    , m_lister(new KCoreDirLister(this))
+    , m_lister(new platform::DirLister(this))
 {
     m_collator.setNumericMode(true);
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
-    m_lister->setAutoErrorHandlingEnabled(false);
-    m_lister->setDelayedMimeTypes(true);
     m_showHidden = Config::instance()->showHidden();
     m_sortField = Config::instance()->sortField();
     m_sortReversed = Config::instance()->sortReversed();
-    // The lister always reports hidden items; accepts() filters them so Ctrl+H is instant.
-    m_lister->setShowHiddenFiles(true);
 
-    connect(m_lister, &KCoreDirLister::started, this, [this] {
+    connect(m_lister, &platform::DirLister::started, this, [this] {
         m_loading = true;
         m_error.clear();
         Q_EMIT loadingChanged();
     });
-    connect(m_lister, &KCoreDirLister::completed, this, &FolderModel::onCompleted);
-    connect(m_lister, &KCoreDirLister::canceled, this, [this] {
+    connect(m_lister, &platform::DirLister::completed, this, &FolderModel::onCompleted);
+    connect(m_lister, &platform::DirLister::canceled, this, [this] {
         m_loading = false;
         Q_EMIT loadingChanged();
     });
-    connect(m_lister, &KCoreDirLister::clear, this, [this] {
+    connect(m_lister, &platform::DirLister::cleared, this, [this] {
         if (searching())
             return;
         m_source.clear();
         rebuild();
     });
-    connect(m_lister, &KCoreDirLister::newItems, this, &FolderModel::onNewItems);
-    connect(m_lister, &KCoreDirLister::itemsDeleted, this, &FolderModel::onDeleted);
-    connect(m_lister, &KCoreDirLister::refreshItems, this, &FolderModel::onRefresh);
-    connect(m_lister, &KCoreDirLister::redirection, this, [this](const QUrl &, const QUrl &newUrl) {
+    connect(m_lister, &platform::DirLister::itemsAdded, this, &FolderModel::onNewItems);
+    connect(m_lister, &platform::DirLister::itemsDeleted, this, &FolderModel::onDeleted);
+    connect(m_lister, &platform::DirLister::itemsChanged, this, &FolderModel::onRefresh);
+    connect(m_lister, &platform::DirLister::redirected, this, [this](const QUrl &newUrl) {
         m_url = newUrl;
         if (m_histIdx >= 0 && m_histIdx < m_history.size())
             m_history[m_histIdx] = newUrl;
         Q_EMIT locationChanged();
     });
-    connect(m_lister, &KCoreDirLister::jobError, this, [this](KIO::Job *job) {
-        m_error = job->errorString();
+    connect(m_lister, &platform::DirLister::failed, this, [this](const QString &error) {
+        m_error = error;
         m_loading = false;
         Q_EMIT loadingChanged();
     });
@@ -156,7 +135,7 @@ QHash<int, QByteArray> FolderModel::roleNames() const
     };
 }
 
-QVariant FolderModel::roleValue(const KFileItem &it, int role) const
+QVariant FolderModel::roleValue(const FileItem &it, int role) const
 {
     switch (role) {
     case NameRole:
@@ -170,7 +149,7 @@ QVariant FolderModel::roleValue(const KFileItem &it, int role) const
     case SizeRole:
         return double(it.size());
     case MTimeRole:
-        return it.time(KFileItem::ModificationTime).toMSecsSinceEpoch();
+        return it.time(FileItem::ModificationTime).toMSecsSinceEpoch();
     case MimeRole:
         return it.currentMimeType().name();
     case MimeCommentRole:
@@ -207,7 +186,7 @@ QVariant FolderModel::roleValue(const KFileItem &it, int role) const
         if (kind != QLatin1String("image") && kind != QLatin1String("video") && kind != QLatin1String("pdf"))
             return QString();
         return QStringLiteral("image://thumb/") + QString::fromLatin1(QUrl::toPercentEncoding(it.url().toString())) + QLatin1Char('@')
-            + QString::number(it.time(KFileItem::ModificationTime).toSecsSinceEpoch());
+            + QString::number(it.time(FileItem::ModificationTime).toSecsSinceEpoch());
     }
     }
     return {};
@@ -220,9 +199,9 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const
     return roleValue(m_view.at(index.row()), role);
 }
 
-KFileItem FolderModel::itemAt(int row) const
+FileItem FolderModel::itemAt(int row) const
 {
-    return row >= 0 && row < m_view.size() ? KFileItem(m_view.at(row)) : KFileItem();
+    return row >= 0 && row < m_view.size() ? FileItem(m_view.at(row)) : FileItem();
 }
 
 QVariantMap FolderModel::get(int row) const
@@ -230,7 +209,7 @@ QVariantMap FolderModel::get(int row) const
     QVariantMap m;
     if (row < 0 || row >= m_view.size())
         return m;
-    const KFileItem &it = m_view.at(row);
+    const FileItem &it = m_view.at(row);
     const auto names = roleNames();
     for (auto r = names.cbegin(); r != names.cend(); ++r)
         m.insert(QString::fromLatin1(r.value()), roleValue(it, r.key()));
@@ -300,7 +279,7 @@ bool FolderModel::canUp() const
 
 QString FolderModel::parentUrl() const
 {
-    return KIO::upUrl(m_url).toString();
+    return platform::DirLister::upUrl(m_url).toString();
 }
 
 QVariantList FolderModel::crumbs() const
@@ -400,7 +379,7 @@ void FolderModel::open(const QUrl &url, bool pushHistory)
     Q_EMIT selectionChanged();
     Q_EMIT currentIndexChanged();
     Q_EMIT locationChanged();
-    m_lister->openUrl(url);
+    m_lister->open(url);
     updateRepo();
 }
 
@@ -428,7 +407,7 @@ void FolderModel::up()
     if (!canUp())
         return;
     const QUrl child = m_url;
-    open(KIO::upUrl(m_url).adjusted(QUrl::StripTrailingSlash), true);
+    open(platform::DirLister::upUrl(m_url).adjusted(QUrl::StripTrailingSlash), true);
     selectUrl(child.toString());
 }
 
@@ -439,13 +418,13 @@ void FolderModel::refresh()
         return;
     }
     m_listTimer.start();
-    m_lister->updateDirectory(m_url);
+    m_lister->update(m_url);
     updateRepo();
 }
 
 // ---------------------------------------------------------------- listing
 
-bool FolderModel::accepts(const KFileItem &it) const
+bool FolderModel::accepts(const FileItem &it) const
 {
     if (!m_showHidden && it.isHidden())
         return false;
@@ -477,8 +456,7 @@ bool FolderModel::lessThan(const FolderEntry &a, const FolderEntry &b) const
         return a.isDir();
     int c = 0;
     if (m_sortField == QLatin1String("time")) {
-        // time() builds a QDateTime per call, which made sorting by date ~40x slower than reading the UDS field.
-        const auto ta = a.entry().numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME), tb = b.entry().numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME);
+        const auto ta = platform::mtimeSecs(a), tb = platform::mtimeSecs(b);
         c = ta < tb ? 1 : ta > tb ? -1 : 0; // newest first
     } else if (m_sortField == QLatin1String("size")) {
         c = a.size() < b.size() ? 1 : a.size() > b.size() ? -1 : 0; // biggest first
@@ -520,11 +498,11 @@ void FolderModel::rebuild()
     Q_EMIT countChanged();
 }
 
-void FolderModel::onNewItems(const KFileItemList &items)
+void FolderModel::onNewItems(const FileItemList &items)
 {
-    for (const KFileItem &it : items)
+    for (const FileItem &it : items)
         m_source.append(FolderEntry(it, m_collator));
-    // Each view update costs QML work and a frame, so while listing merge KIO's ~200-item batches in bigger chunks.
+    // Each view update costs QML work and a frame, so while listing merge the lister's small batches in bigger chunks.
     if (m_loading && !m_view.isEmpty() && !searching()) {
         if (!m_mergeTimer.isActive())
             m_mergeTimer.start();
@@ -540,7 +518,7 @@ void FolderModel::mergePending()
         return;
     QElapsedTimer t;
     t.start();
-    // KCoreDirLister never re-sends listed items (changes come via refreshItems), so no dedupe.
+    // DirLister never re-sends listed items (changes come via itemsChanged), so no dedupe.
     QList<FolderEntry> batch;
     for (auto it = m_source.cbegin() + m_merged; it != m_source.cend(); ++it)
         if (accepts(*it))
@@ -557,7 +535,7 @@ void FolderModel::mergePending()
     Q_EMIT countChanged();
     // applyPendingSelect() rebuilds the row index, so only pay for it when this batch can resolve it.
     if (!m_pendingSelect.isEmpty()
-        && std::any_of(batch.cbegin(), batch.cend(), [this](const KFileItem &it) { return it.url() == m_pendingSelect; }))
+        && std::any_of(batch.cbegin(), batch.cend(), [this](const FileItem &it) { return it.url() == m_pendingSelect; }))
         applyPendingSelect();
 }
 
@@ -752,18 +730,18 @@ void FolderModel::resortRows(QList<int> rows)
     m_rowsDirty = true;
 }
 
-void FolderModel::onDeleted(const KFileItemList &items)
+void FolderModel::onDeleted(const FileItemList &items)
 {
     mergePending();
     QSet<QUrl> gone;
     gone.reserve(items.size());
     bool selChanged = false;
-    for (const KFileItem &it : items) {
+    for (const FileItem &it : items) {
         gone.insert(it.url());
         if (m_sel.remove(it.url()))
             selChanged = true;
     }
-    m_source.removeIf([&](const KFileItem &x) { return gone.contains(x.url()); });
+    m_source.removeIf([&](const FileItem &x) { return gone.contains(x.url()); });
     m_merged = qMin(m_merged, m_source.size());
     const int oldCurrent = m_current;
     if (!searching()) {
@@ -784,7 +762,7 @@ void FolderModel::onDeleted(const KFileItemList &items)
         Q_EMIT selectionChanged();
 }
 
-void FolderModel::onRefresh(const QList<QPair<KFileItem, KFileItem>> &items)
+void FolderModel::onRefresh(const QList<QPair<FileItem, FileItem>> &items)
 {
     QHash<QUrl, qsizetype> pending;
     pending.reserve(items.size());
@@ -988,7 +966,7 @@ void FolderModel::runSearch()
             if (query != m_query.trimmed())
                 return;
             for (const QString &p : watcher->result())
-                m_results.append(FolderEntry(itemForLocalPath(p), m_collator));
+                m_results.append(FolderEntry(platform::localFileItem(p), m_collator));
             m_searchBusy = false;
             Q_EMIT searchChanged();
             rebuild();
@@ -1022,7 +1000,7 @@ void FolderModel::runSearch()
             if (line.endsWith(QLatin1Char('/')) && line.size() > 1)
                 line.chop(1);
             if (!line.isEmpty())
-                batch.append(FolderEntry(itemForLocalPath(line), m_collator));
+                batch.append(FolderEntry(platform::localFileItem(line), m_collator));
         }
         if (batch.isEmpty())
             return;
@@ -1097,7 +1075,7 @@ void FolderModel::selectRange(int from, int to)
 
 void FolderModel::selectAll()
 {
-    for (const KFileItem &it : std::as_const(m_view))
+    for (const FileItem &it : std::as_const(m_view))
         m_sel.insert(it.url());
     emitSelectionRoles();
 }
@@ -1138,7 +1116,7 @@ bool FolderModel::isSelected(int row) const
 QList<QUrl> FolderModel::selectedUrlList() const
 {
     QList<QUrl> out;
-    for (const KFileItem &it : m_view)
+    for (const FileItem &it : m_view)
         if (m_sel.contains(it.url()))
             out << it.url();
     return out;
@@ -1172,7 +1150,7 @@ QVariantList FolderModel::selectedItems() const
 qint64 FolderModel::selectionSize() const
 {
     qint64 total = 0;
-    for (const KFileItem &it : m_view)
+    for (const FileItem &it : m_view)
         if (!it.isDir() && m_sel.contains(it.url()))
             total += qint64(it.size());
     return total;
@@ -1188,7 +1166,7 @@ void FolderModel::scanGit()
     m_dirtyQueue.clear();
     QList<int> changed;
     for (int i = 0; i < m_view.size(); ++i) {
-        const KFileItem &it = m_view.at(i);
+        const FileItem &it = m_view.at(i);
         if (!it.isDir())
             continue;
         const QString branch = readGitHead(base + QLatin1Char('/') + it.text());
