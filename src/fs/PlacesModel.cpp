@@ -2,12 +2,7 @@
 #include "PlacesModel.h"
 #include "../app/Config.h"
 #include "../app/Format.h"
-
-#include <Solid/Device>
-#include <Solid/DeviceNotifier>
-#include <Solid/StorageAccess>
-#include <Solid/StorageDrive>
-#include <Solid/StorageVolume>
+#include "../platform/Volumes.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -18,9 +13,7 @@
 PlacesModel::PlacesModel(QObject *parent)
     : QAbstractListModel(parent)
 {
-    auto *n = Solid::DeviceNotifier::instance();
-    connect(n, &Solid::DeviceNotifier::deviceAdded, this, &PlacesModel::reload);
-    connect(n, &Solid::DeviceNotifier::deviceRemoved, this, &PlacesModel::reload);
+    connect(platform::Volumes::instance(), &platform::Volumes::changed, this, &PlacesModel::reload);
     m_usageTimer.setInterval(30000);
     connect(&m_usageTimer, &QTimer::timeout, this, &PlacesModel::reload);
     connect(Config::instance(), &Config::placesChanged, this, &PlacesModel::reload);
@@ -111,31 +104,21 @@ void PlacesModel::reload()
         }
         out << root;
     }
-    const auto devices = Solid::Device::listFromType(Solid::DeviceInterface::StorageAccess);
-    for (const Solid::Device &d : devices) {
-        const auto *acc = d.as<Solid::StorageAccess>();
-        if (!acc || acc->isIgnored())
-            continue;
-        const QString mp = acc->filePath();
+    for (const platform::Volume &v : platform::Volumes::list()) {
+        const QString &mp = v.mountPoint;
         if (mp == QLatin1String("/") || mp.startsWith(QLatin1String("/boot")) || mp == home || mp == QLatin1String("/home")
             || mp.startsWith(QLatin1String("/var")) || mp.startsWith(QLatin1String("/.snapshots")))
             continue;
         Entry e;
         e.section = tr("Drives");
-        e.udi = d.udi();
-        e.name = d.description().isEmpty() ? d.product() : d.description();
-        e.mounted = acc->isAccessible();
+        e.udi = v.id;
+        e.name = v.name;
+        e.mounted = v.mounted;
         e.url = e.mounted ? QUrl::fromLocalFile(mp).toString() : QString();
-        Solid::Device drive = d;
-        while (drive.isValid() && !drive.is<Solid::StorageDrive>())
-            drive = drive.parent();
-        if (drive.isValid()) {
-            const auto *sd = drive.as<Solid::StorageDrive>();
-            e.removable = sd->isRemovable() || sd->isHotpluggable();
-        }
+        e.removable = v.removable;
         e.icon = e.removable ? QStringLiteral("usb") : QStringLiteral("storage");
-        if (const auto *vol = d.as<Solid::StorageVolume>())
-            e.detail = Format::dataSize(vol->size()) + QStringLiteral(" · ") + vol->fsType();
+        if (v.size >= 0)
+            e.detail = Format::dataSize(v.size) + QStringLiteral(" · ") + v.fsType;
         if (e.mounted) {
             const QStorageInfo si(mp);
             if (si.bytesTotal() > 0) {
@@ -156,37 +139,23 @@ void PlacesModel::reload()
 
 void PlacesModel::mount(const QString &udi)
 {
-    Solid::Device d(udi);
-    auto *acc = d.as<Solid::StorageAccess>();
-    if (!acc)
-        return;
-    connect(acc, &Solid::StorageAccess::setupDone, this,
-            [this, acc](Solid::ErrorType err, const QVariant &data, const QString &) {
-                if (err != Solid::NoError) {
-                    Q_EMIT message(tr("Could not mount: %1").arg(data.toString()), QStringLiteral("error"));
-                    return;
-                }
-                reload();
-                Q_EMIT mounted(QUrl::fromLocalFile(acc->filePath()).toString());
-            },
-            Qt::SingleShotConnection);
-    acc->setup();
+    platform::Volumes::mount(udi, this, [this](bool ok, const QString &error, const QString &mountPoint) {
+        if (!ok) {
+            Q_EMIT message(tr("Could not mount: %1").arg(error), QStringLiteral("error"));
+            return;
+        }
+        reload();
+        Q_EMIT mounted(QUrl::fromLocalFile(mountPoint).toString());
+    });
 }
 
 void PlacesModel::unmount(const QString &udi)
 {
-    Solid::Device d(udi);
-    auto *acc = d.as<Solid::StorageAccess>();
-    if (!acc)
-        return;
-    connect(acc, &Solid::StorageAccess::teardownDone, this,
-            [this](Solid::ErrorType err, const QVariant &data, const QString &) {
-                if (err != Solid::NoError)
-                    Q_EMIT message(tr("Could not eject: %1").arg(data.toString()), QStringLiteral("error"));
-                else
-                    Q_EMIT message(tr("Ejected. You can now remove it."), QStringLiteral("ok"));
-                reload();
-            },
-            Qt::SingleShotConnection);
-    acc->teardown();
+    platform::Volumes::unmount(udi, this, [this](bool ok, const QString &error) {
+        if (!ok)
+            Q_EMIT message(tr("Could not eject: %1").arg(error), QStringLiteral("error"));
+        else
+            Q_EMIT message(tr("Ejected. You can now remove it."), QStringLiteral("ok"));
+        reload();
+    });
 }

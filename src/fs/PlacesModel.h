@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Sidebar sections: places, projects, extra folders, drives (Solid) with usage, network, trash.
+// Sidebar sections: places, projects, extra folders, drives (platform::Volumes) with usage, network, trash.
 #pragma once
 
 #include <QAbstractListModel>
