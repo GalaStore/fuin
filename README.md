@@ -79,7 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
-| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that need neither the app nor a KIO backend build until the native backends land |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
@@ -211,12 +211,12 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, `PreviewJob`, Solid, KFileItem,
-Arrow, all behind the platform layer), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+Arrow, all behind the platform layer; local folders are listed natively, KIO serves remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)

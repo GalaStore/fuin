@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of about 1 080. The KIO backend converts what it lists; search results still sniff the content when the name
   is not enough ([#17](https://github.com/GalaStore/fuin/issues/17)).
 - More tests run in the `FUIN_WITH_KIO=OFF` build, which still has no app until the native backends land.
+- Local folders are listed natively on a worker thread: `getdents64` with a large buffer and one `statx` per entry
+  (type, size and mtime only, `AT_STATX_DONT_SYNC`) on Linux. Results reach `FolderModel` in batches, opening another
+  folder cancels the running listing, and refreshing reports the difference against the last listing. Populating the
+  model with 100 000 folders takes about 230 ms instead of about 500 ms (10 000: 21 ms instead of 30 ms; 50 000: 111 ms
+  instead of 190 ms; Arch, warm cache, `bench_foldermodel`). KIO still lists non-local URLs (`trash:/`, `sftp:`,
+  `recentlyused:/`) ([#18](https://github.com/GalaStore/fuin/issues/18)).
+- Windows (`FindFirstFileExW`) and macOS (`getattrlistbulk`) listers are written but not compiled or run yet: those
+  builds still need the remaining backends.
+- Without KIO a listed folder is not watched until native change watching lands
+  ([#19](https://github.com/GalaStore/fuin/issues/19)); in KIO builds a `KDirWatch` on the open folder refreshes it.
+- `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors),
+  and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
 
 ## [0.3.1] - 2026-11-26
 

@@ -28,9 +28,21 @@ target_compile_definitions(fuin_core PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST
 target_compile_options(fuin_core PUBLIC ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_core PUBLIC Qt6::Core Qt6::Gui fuin_platform)
 
-# Separate from fuin_core because it needs a DirLister backend to link; without KIO it is only compiled.
+add_executable(tst_dirlister tst_dirlister.cpp)
+target_link_libraries(tst_dirlister PRIVATE fuin_platform Qt6::Test)
+add_test(NAME tst_dirlister COMMAND tst_dirlister)
+
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
 target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
+
+add_executable(tst_foldermodel tst_foldermodel.cpp)
+target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
+add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
+
+add_executable(bench_foldermodel bench_foldermodel.cpp)
+target_link_libraries(bench_foldermodel PRIVATE fuin_foldermodel)
+add_test(NAME bench_foldermodel COMMAND bench_foldermodel)
+set_tests_properties(bench_foldermodel PROPERTIES LABELS bench)
 
 add_executable(tst_secretguard tst_secretguard.cpp)
 target_link_libraries(tst_secretguard PRIVATE fuin_core Qt6::Test)
@@ -63,14 +75,10 @@ add_test(NAME tst_inspector COMMAND tst_inspector)
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
 set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
 
-# These need a DirLister backend or the app, which only build with KIO until #18-#26.
+# These need the app, which only builds with KIO until #19-#26.
 if(NOT FUIN_WITH_KIO)
     return()
 endif()
-
-add_executable(tst_foldermodel tst_foldermodel.cpp)
-target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
-add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
 
 if(FUIN_WITH_PORTAL)
     add_test(NAME smoke_portal
@@ -78,11 +86,6 @@ if(FUIN_WITH_PORTAL)
                      ${CMAKE_CURRENT_BINARY_DIR}/smoke_portal)
     set_tests_properties(smoke_portal PROPERTIES LABELS smoke SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
-
-add_executable(bench_foldermodel bench_foldermodel.cpp)
-target_link_libraries(bench_foldermodel PRIVATE fuin_foldermodel)
-add_test(NAME bench_foldermodel COMMAND bench_foldermodel)
-set_tests_properties(bench_foldermodel PROPERTIES LABELS bench)
 
 foreach(mode version context mcp)
     add_test(NAME smoke_${mode}
