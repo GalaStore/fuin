@@ -65,6 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are written but not compiled yet.
 - `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors,
   watching), and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
+- Moving local items to the trash no longer goes through KIO: `QFile::moveToTrash` puts them in the system trash
+  (the freedesktop.org trash on Linux: `$XDG_DATA_HOME/Trash`, or `$topdir/.Trash-$uid` on other volumes), and undo
+  puts them back through the native engine, asking when something now takes their place and recreating a folder that
+  is gone. Without KIO the trash is also listed, restored and emptied natively: every trash folder on the mounted
+  volumes, the original location and deletion date from each `.trashinfo`, records and `directorysizes` entries
+  dropped on restore, so items trashed by other file managers show up and the other way round. KIO builds still
+  list, restore and empty `trash:/` through KIO, and its listings refresh after a native trash
+  ([#21](https://github.com/GalaStore/fuin/issues/21)).
+- The trash view shows the deletion date and the original folder instead of the modification date and the type, and
+  sorts by the deletion date ([#21](https://github.com/GalaStore/fuin/issues/21)).
 
 ## [0.3.1] - 2026-11-26
 

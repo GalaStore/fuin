@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DirLister.h"
 #include "DirListerBackend.h"
+#include "TrashBackend.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -124,6 +125,8 @@ void DirLister::finishJob()
 
 void DirLister::list(const QUrl &url)
 {
+    if (url.scheme() == QLatin1String("trash"))
+        return listTrashView();
     if (!url.isLocalFile()) {
         Q_EMIT failed(url.toDisplayString() + QStringLiteral(": not a local folder"));
         return;
@@ -194,6 +197,27 @@ void DirLister::list(const QUrl &url)
                 Q_EMIT q->itemsDeleted(deleted);
             if (!changed.isEmpty())
                 Q_EMIT q->itemsChanged(changed);
+            Q_EMIT q->completed();
+        });
+    });
+}
+
+// shortcut: relists the whole trash, unwatched, as a fresh listing (the selection goes); diff by URL and watch the trash
+// folders once the app shows the native trash view.
+void DirLister::listTrashView()
+{
+    auto job = std::make_shared<Job>();
+    job->owner = this;
+    m_job = job;
+    Q_EMIT started();
+    QThreadPool::globalInstance()->start([job] {
+        QList<FileEntry> items;
+        listTrash(trashDirs(), job->canceled, [&](FileEntry &&e) { items.append(std::move(e)); });
+        post(job, [items = std::move(items)](DirLister *q) {
+            q->finishJob();
+            Q_EMIT q->cleared();
+            if (!items.isEmpty())
+                Q_EMIT q->itemsAdded(items);
             Q_EMIT q->completed();
         });
     });

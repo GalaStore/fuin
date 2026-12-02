@@ -27,6 +27,12 @@ constexpr int kMaxDirtyChecks = 40;
 constexpr qsizetype kMaxInsertRuns = 8;
 constexpr qsizetype kMaxInsertRows = 256;
 
+// What the date column shows: when an item went to the trash, otherwise when it was modified.
+qint64 shownTime(const FileEntry &e)
+{
+    return e.deletedAt ? e.deletedAt : e.mtime;
+}
+
 QString readGitHead(const QString &dir)
 {
     QString gitPath = dir + QStringLiteral("/.git");
@@ -148,7 +154,7 @@ QVariant FolderModel::roleValue(const FileEntry &it, int role) const
     case SizeRole:
         return double(it.size);
     case MTimeRole:
-        return it.mtime * 1000;
+        return shownTime(it) * 1000;
     case MimeRole:
         return it.mime();
     case MimeCommentRole: {
@@ -172,6 +178,8 @@ QVariant FolderModel::roleValue(const FileEntry &it, int role) const
     case SelectedRole:
         return m_sel.contains(it.url);
     case LocationRole: {
+        if (!it.origPath.isEmpty())
+            return QFileInfo(it.origPath).path();
         if (!searching() || !it.url.isLocalFile())
             return QString();
         const QString dir = QFileInfo(it.url.toLocalFile()).absolutePath();
@@ -455,7 +463,7 @@ bool FolderModel::lessThan(const FolderEntry &a, const FolderEntry &b) const
         return a.isDir;
     int c = 0;
     if (m_sortField == QLatin1String("time")) {
-        c = a.mtime < b.mtime ? 1 : a.mtime > b.mtime ? -1 : 0; // newest first
+        c = shownTime(a) < shownTime(b) ? 1 : shownTime(a) > shownTime(b) ? -1 : 0; // newest first
     } else if (m_sortField == QLatin1String("size")) {
         c = a.size < b.size ? 1 : a.size > b.size ? -1 : 0; // biggest first
     } else if (m_sortField == QLatin1String("type")) {

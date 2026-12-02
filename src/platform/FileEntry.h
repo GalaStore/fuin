@@ -12,9 +12,11 @@ struct FileEntry {
     QUrl url;
     QString name;             // display name
     QString localPath;        // set only when a non-local URL is backed by a local file (trash:/)
+    QString origPath;         // an item in the trash: where it was before
     mutable QString mimeType; // from the backend if it knows it, else filled by mime()
     qint64 size = 0;
-    qint64 mtime = 0; // seconds since the epoch
+    qint64 mtime = 0;     // seconds since the epoch
+    qint64 deletedAt = 0; // an item in the trash: when it went there, in seconds since the epoch
     bool isDir = false;
     bool isHidden = false;
     bool isLink = false;
