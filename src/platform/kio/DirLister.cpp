@@ -5,6 +5,8 @@
 #include <KCoreDirLister>
 #include <KIO/Job>
 
+#include <QDateTime>
+
 namespace platform {
 
 namespace {
@@ -23,6 +25,12 @@ FileEntry toEntry(const KFileItem &it)
     e.isDir = it.isDir();
     e.isHidden = it.isHidden();
     e.isLink = it.isLink();
+    if (e.url.scheme() == QLatin1String("trash")) {
+        // The trash worker's extra fields.
+        e.origPath = it.entry().stringValue(KIO::UDSEntry::UDS_EXTRA);
+        if (const QDateTime t = QDateTime::fromString(it.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 1), Qt::ISODate); t.isValid())
+            e.deletedAt = t.toSecsSinceEpoch();
+    }
     return e;
 }
 

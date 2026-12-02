@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
-#include "../Trash.h"
+#include "../TrashBackend.h"
 #include "KioJob.h"
 
+#include <KDirNotify>
 #include <KIO/CopyJob>
 #include <KIO/EmptyTrashJob>
 #include <KIO/RestoreJob>
 
-namespace platform::Trash {
+namespace platform {
 
-Job *trash(const QList<QUrl> &urls)
+Job *kioTrash(const QList<QUrl> &urls)
 {
     auto *kjob = KIO::trash(urls);
     withUi(kjob);
@@ -25,18 +26,23 @@ Job *trash(const QList<QUrl> &urls)
     return job;
 }
 
-Job *restore(const QList<QUrl> &trashUrls)
+Job *kioRestore(const QList<QUrl> &trashUrls)
 {
     auto *job = KIO::restoreFromTrash(trashUrls);
     withUi(job);
     return wrap(job);
 }
 
-Job *empty()
+Job *kioEmptyTrash()
 {
     auto *job = KIO::emptyTrash();
     withUi(job);
     return wrap(job);
+}
+
+void kioTrashChanged()
+{
+    OrgKdeKDirNotifyInterface::emitFilesAdded(QUrl(QStringLiteral("trash:/")));
 }
 
 }

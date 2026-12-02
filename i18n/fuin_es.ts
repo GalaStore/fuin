@@ -1099,12 +1099,12 @@ Ajustes: %2</translation>
 <context>
     <name>FileJobRunner</name>
     <message>
-        <location filename="../src/platform/FileJobRunner.cpp" line="+116"/>
+        <location filename="../src/platform/FileJobRunner.cpp" line="+118"/>
         <source>«%1»: %2</source>
         <translation>«%1»: %2</translation>
     </message>
     <message>
-        <location line="+222"/>
+        <location line="+237"/>
         <source>it is inside the item it would replace</source>
         <translation>está dentro del elemento que reemplazaría</translation>
     </message>
@@ -1112,6 +1112,11 @@ Ajustes: %2</translation>
         <location line="+124"/>
         <source>a folder cannot go inside itself</source>
         <translation>una carpeta no puede ir dentro de sí misma</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>the trash has no record of where it came from</source>
+        <translation>la papelera no tiene constancia de su origen</translation>
     </message>
 </context>
 <context>
@@ -1348,7 +1353,7 @@ Ajustes: %2</translation>
 <context>
     <name>FolderModel</name>
     <message>
-        <location filename="../src/fs/FolderModel.cpp" line="+257"/>
+        <location filename="../src/fs/FolderModel.cpp" line="+265"/>
         <location line="+37"/>
         <source>Trash</source>
         <translation>Papelera</translation>
@@ -1579,9 +1584,19 @@ Ajustes: %2</translation>
         <translation>Modificado</translation>
     </message>
     <message>
+        <location line="+0"/>
+        <source>Deleted</source>
+        <translation>Eliminado</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Type</source>
         <translation>Tipo</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Original location</source>
+        <translation>Ubicación original</translation>
     </message>
     <message>
         <location line="+25"/>

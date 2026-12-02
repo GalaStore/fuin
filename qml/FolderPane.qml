@@ -25,7 +25,7 @@ FocusScope {
   readonly property real cellH: iconSize * 0.86 + 62
   readonly property real colSize: 96
   readonly property real colDate: 140
-  readonly property real colType: 110
+  readonly property real colType: fm.isTrash ? 240 : 110
   readonly property real colName: Math.max(160, list.width - 30 - colSize - colDate - colType - 24)
 
   FolderModel {
@@ -324,8 +324,8 @@ FocusScope {
         Item { width: 30; height: 30 }
         H { label: qsTr("Name"); field: "name"; w: pane.colName }
         H { label: qsTr("Size"); field: "size"; w: pane.colSize; alignEnd: true }
-        H { label: qsTr("Modified"); field: "time"; w: pane.colDate }
-        H { label: qsTr("Type"); field: "type"; w: pane.colType }
+        H { label: fm.isTrash ? qsTr("Deleted") : qsTr("Modified"); field: "time"; w: pane.colDate }
+        H { label: fm.isTrash ? qsTr("Original location") : qsTr("Type"); field: "type"; w: pane.colType }
       }
       Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(Theme.outlineVariant, 0.6) }
     }

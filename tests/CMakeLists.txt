@@ -60,6 +60,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(tst_filejobs_volumes PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(tst_trash tst_trash.cpp)
+    target_link_libraries(tst_trash PRIVATE fuin_platform Qt6::Test)
+    add_test(NAME tst_trash COMMAND tst_trash)
+endif()
+
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
 target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
 

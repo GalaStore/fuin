@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-// The native engine for local files: copy, move, delete, mkdir and rename on a worker thread.
+// The native engine for local files: copy, move, delete, mkdir, rename, the trash and undo on a worker thread.
 #include "FileJobRunner.h"
 #include "FileJobsBackend.h"
+#include "Trash.h"
+#include "TrashBackend.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -276,7 +278,19 @@ public:
         QFile f(toQString(p));
         if (!f.moveToTrash())
             return fail(f.errorString(), p);
+        record(p, toPath(f.fileName()));
         ++s.items;
+        return true;
+    }
+
+    bool putBack(const fs::path &trashed, fs::path orig)
+    {
+        std::error_code ec;
+        fs::create_directories(orig.parent_path(), ec); // its folder may be gone since
+        if (!move(trashed, orig))
+            return false;
+        if (!fs::exists(fs::symlink_status(trashed, ec)))
+            forgetTrashed(toQString(trashed));
         return true;
     }
 
@@ -498,6 +512,85 @@ Job *each(const QList<QUrl> &urls, bool scan, Op op)
     });
 }
 
+// Moves trashed items back, each to the path paired with it or, when that is empty, to where the trash recorded.
+Job *putBack(PathPairs pairs)
+{
+    Job *job = new NativeJob([pairs = std::move(pairs)](Engine &e) {
+        for (size_t i = 0; i < pairs.size(); ++i)
+            e.countItem();
+        for (auto [trashed, orig] : pairs) {
+            if (orig.empty())
+                orig = toPath(trashOrigin(toQString(trashed)));
+            if (orig.empty())
+                return e.fail(QCoreApplication::translate("FileJobRunner", "the trash has no record of where it came from"), trashed);
+            if (!e.putBack(trashed, orig))
+                return false;
+        }
+        return true;
+    });
+#ifdef FUIN_WITH_KIO
+    QObject::connect(job, &Job::finished, kioTrashChanged);
+#endif
+    return job;
+}
+
+// dirs runs on the worker thread: finding the trash folders stats every mounted volume.
+Job *emptyTrash(std::function<QStringList()> dirs)
+{
+    return new NativeJob([dirs = std::move(dirs)](Engine &e) {
+        std::vector<fs::path> paths;
+        for (const QString &p : trashContents(dirs()))
+            paths.push_back(toPath(p));
+        for (const fs::path &p : paths)
+            e.scan(p);
+        return std::all_of(paths.cbegin(), paths.cend(), [&](const fs::path &p) { return e.remove(p); });
+    });
+}
+
+}
+
+Job *emptyTrashDirs(const QStringList &dirs)
+{
+    return emptyTrash([dirs] { return dirs; });
+}
+
+namespace Trash {
+
+Job *trash(const QList<QUrl> &urls)
+{
+#ifdef FUIN_WITH_KIO
+    if (!allLocal(urls))
+        return kioTrash(urls);
+#endif
+    Job *job = each(urls, false, [](Engine &e, const fs::path &p) { return e.trash(p); });
+    UndoStack::instance()->record(UndoStack::Trash, job);
+#ifdef FUIN_WITH_KIO
+    QObject::connect(job, &Job::finished, kioTrashChanged);
+#endif
+    return job;
+}
+
+Job *restore(const QList<QUrl> &trashUrls)
+{
+#ifdef FUIN_WITH_KIO
+    if (!allLocal(trashUrls))
+        return kioRestore(trashUrls);
+#endif
+    PathPairs pairs;
+    for (const QUrl &u : trashUrls)
+        pairs.emplace_back(toPath(u), fs::path());
+    return putBack(std::move(pairs));
+}
+
+Job *empty()
+{
+#ifdef FUIN_WITH_KIO
+    return kioEmptyTrash();
+#else
+    return emptyTrash(trashDirs);
+#endif
+}
+
 }
 
 namespace FileJobRunner {
@@ -610,7 +703,7 @@ Job *UndoStack::undo()
         back.emplace_back(toPath(result), toPath(src));
     }
 #ifdef FUIN_WITH_KIO
-    if (kind == Trash || !allLocal(involved))
+    if (!allLocal(involved))
         return kioUndo(kind, done);
 #endif
     switch (kind) {
@@ -626,7 +719,7 @@ Job *UndoStack::undo()
             return fs::remove(p, ec) || !ec || e.fail(ec, p);
         });
     case Trash:
-        break;
+        return putBack(std::move(back));
     }
     return nullptr;
 }
