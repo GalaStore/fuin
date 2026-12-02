@@ -4,11 +4,15 @@
 
 #include "FileEntry.h"
 
+#include <QHash>
 #include <QObject>
+#include <QTimer>
 
 #include <memory>
 
 namespace platform {
+
+class DirWatch;
 
 class DirLister : public QObject
 {
@@ -18,6 +22,7 @@ public:
     ~DirLister() override;
 
     // Every item is reported, hidden ones included, so toggling hidden files needs no relisting.
+    // A local folder is then watched: changes from other programs arrive as the signals below, without update().
     void open(const QUrl &url);
     void update(const QUrl &url);
 
@@ -38,10 +43,16 @@ private:
     struct Job;
     void list(const QUrl &url);
     void stop();
+    void watch();
+    void finishJob();
+    void applyChanges();
 
-    std::shared_ptr<Job> m_job; // the running native listing
-    QList<FileEntry> m_entries; // what the native lister reported for the open folder, diffed by update()
-    QObject *m_kio = nullptr;   // KIO builds: non-local URLs and change notifications
+    std::shared_ptr<Job> m_job;          // the running native listing or change check
+    QHash<QString, FileEntry> m_entries; // by name: what was reported for the open local folder
+    QUrl m_watched;
+    std::unique_ptr<DirWatch> m_watch;
+    QTimer m_settle; // gathers a burst of changes into one check
+    QObject *m_kio = nullptr; // KIO builds: non-local URLs
 };
 
 }
