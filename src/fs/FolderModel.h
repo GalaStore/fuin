@@ -17,8 +17,8 @@
 #include <QUrl>
 
 // Caches the collation key so lessThan() skips QCollator::compare(); relocatable keeps m_view inserts a memmove.
-struct FolderEntry : platform::FileItem {
-    FolderEntry(const platform::FileItem &it, const QCollator &collator);
+struct FolderEntry : platform::FileEntry {
+    FolderEntry(const platform::FileEntry &it, const QCollator &collator);
     QCollatorSortKey key;
 };
 Q_DECLARE_TYPEINFO(FolderEntry, Q_RELOCATABLE_TYPE);
@@ -66,7 +66,6 @@ public:
         MTimeRole,
         MimeRole,
         MimeCommentRole,
-        IconNameRole,
         HiddenRole,
         LinkRole,
         SecretRole,
@@ -146,7 +145,7 @@ public:
     Q_INVOKABLE QStringList selectedPaths() const;
     Q_INVOKABLE QVariantList selectedItems() const;
 
-    platform::FileItem itemAt(int row) const;
+    platform::FileEntry itemAt(int row) const;
     QList<QUrl> selectedUrlList() const;
 
 Q_SIGNALS:
@@ -164,16 +163,16 @@ Q_SIGNALS:
 private:
     void open(const QUrl &url, bool pushHistory);
     void rebuild();
-    bool accepts(const platform::FileItem &it) const;
+    bool accepts(const platform::FileEntry &it) const;
     bool lessThan(const FolderEntry &a, const FolderEntry &b) const;
-    void onNewItems(const platform::FileItemList &items);
+    void onNewItems(const QList<platform::FileEntry> &items);
     void mergePending();
     void insertSorted(QList<FolderEntry> &batch);
     void removeViewRows(const QList<int> &rows);
     void resortRows(QList<int> rows);
     void reorder(const QList<int> &order);
-    void onDeleted(const platform::FileItemList &items);
-    void onRefresh(const QList<QPair<platform::FileItem, platform::FileItem>> &items);
+    void onDeleted(const QList<QUrl> &urls);
+    void onRefresh(const QList<QPair<QUrl, platform::FileEntry>> &items);
     void onCompleted();
     void runSearch();
     void scanGit();
@@ -181,7 +180,7 @@ private:
     void updateRepo();
     void emitSelectionRoles();
     void applyPendingSelect();
-    QVariant roleValue(const platform::FileItem &it, int role) const;
+    QVariant roleValue(const platform::FileEntry &it, int role) const;
 
     platform::DirLister *m_lister = nullptr;
     QUrl m_url;

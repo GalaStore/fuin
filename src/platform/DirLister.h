@@ -2,10 +2,9 @@
 // Lists one folder and keeps reporting its changes until another folder is opened.
 #pragma once
 
-#include "kio/FileItem.h"
+#include "FileEntry.h"
 
 #include <QObject>
-#include <QUrl>
 
 namespace platform {
 
@@ -26,9 +25,9 @@ Q_SIGNALS:
     void completed();
     void canceled();
     void cleared();
-    void itemsAdded(const platform::FileItemList &items); // never repeats an item; changes come through itemsChanged
-    void itemsDeleted(const platform::FileItemList &items);
-    void itemsChanged(const QList<QPair<platform::FileItem, platform::FileItem>> &items); // (before, after)
+    void itemsAdded(const QList<platform::FileEntry> &items); // never repeats an item; changes come through itemsChanged
+    void itemsDeleted(const QList<QUrl> &urls);
+    void itemsChanged(const QList<QPair<QUrl, platform::FileEntry>> &items); // (URL before, entry after)
     void redirected(const QUrl &url);
     void failed(const QString &error);
 

@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - KIO, KService and Solid are no longer used outside `src/platform/kio/`: `FolderModel`, `FileOps`, `PlacesModel`,
   the default apps page and the thumbnail provider go through the platform interfaces. Behaviour is unchanged
   ([#16](https://github.com/GalaStore/fuin/issues/16)).
+- `FolderModel` no longer holds `KFileItem`s: it stores a compact own `FileEntry` (URL, name, size, modification time,
+  directory/hidden/link flags and a MIME type guessed from the name on first use), about 440 heap bytes per entry
+  instead of about 1 080. The KIO backend converts what it lists; search results still sniff the content when the name
+  is not enough ([#17](https://github.com/GalaStore/fuin/issues/17)).
+- More tests run in the `FUIN_WITH_KIO=OFF` build, which still has no app until the native backends land.
 
 ## [0.3.1] - 2026-11-26
 

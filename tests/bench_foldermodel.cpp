@@ -62,7 +62,7 @@ int main(int argc, char **argv)
 
             bool ok = m.rowCount() == n;
             for (int i = 0; ok && i < n; ++i)
-                ok = m.itemAt(i).text() == u"dir"_s + QString::number(i);
+                ok = m.itemAt(i).name == u"dir"_s + QString::number(i);
             failures += !ok;
             std::printf("%7d folders, %-14s %6lld ms%s\n", n, shuffled ? "shuffled" : "creation order", ms, ok ? "" : "  WRONG RESULT");
             std::fflush(stdout);
