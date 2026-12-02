@@ -77,8 +77,7 @@ add_executable(fuin
 target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin PRIVATE fuin_platform
-  Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Concurrent Qt6::Network
-  KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid KF6::CoreAddons KF6::Service KF6::ConfigCore)
+  Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Concurrent Qt6::Network)
 
 if(FUIN_WITH_SYNTAX)
   find_package(KF6SyntaxHighlighting 6.0)
