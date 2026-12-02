@@ -80,6 +80,10 @@ if(NOT FUIN_WITH_KIO)
     return()
 endif()
 
+add_executable(tst_placesmodel tst_placesmodel.cpp ${S}/fs/PlacesModel.cpp)
+target_link_libraries(tst_placesmodel PRIVATE fuin_core Qt6::Test)
+add_test(NAME tst_placesmodel COMMAND tst_placesmodel)
+
 if(FUIN_WITH_PORTAL)
     add_test(NAME smoke_portal
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/portal_startup.sh $<TARGET_FILE:fuin> ${PROJECT_SOURCE_DIR}/packaging/fuin.portal

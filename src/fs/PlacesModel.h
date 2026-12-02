@@ -3,7 +3,15 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QSet>
 #include <QTimer>
+
+#include <map>
+#include <memory>
+
+namespace platform {
+class DirWatch;
+}
 
 class PlacesModel : public QAbstractListModel
 {
@@ -13,6 +21,7 @@ public:
     enum Roles { SectionRole = Qt::UserRole + 1, NameRole, UrlRole, IconRole, UsageRole, DetailRole, MountedRole, RemovableRole, UdiRole };
 
     explicit PlacesModel(QObject *parent = nullptr);
+    ~PlacesModel() override;
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -33,6 +42,16 @@ private:
         qreal usage = -1;
         bool mounted = true, removable = false;
     };
+    struct Watched {
+        std::unique_ptr<platform::DirWatch> watch;
+        QSet<QString> names; // the place folders in it
+    };
+    void watchPlaces(const QStringList &folders);
+    void checkPlaces();
+
     QList<Entry> m_entries;
     QTimer m_usageTimer;
+    // By parent folder: a place folder appearing, going or being renamed shows at once.
+    std::map<QString, Watched> m_watches;
+    QTimer m_settle;
 };
