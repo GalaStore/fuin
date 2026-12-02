@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "ThumbnailProvider.h"
-
-#include <KFileItem>
-#include <KIO/PreviewJob>
+#include "../platform/Thumbnailer.h"
 
 #include <QCoreApplication>
 #include <QImage>
@@ -18,29 +16,17 @@ public:
     ThumbResponse(const QUrl &url, const QSize &size)
     {
         QPointer<ThumbResponse> self(this);
-        // KIO jobs must live in the GUI thread.
+        // Thumbnail jobs live in the GUI thread.
         QMetaObject::invokeMethod(
             QCoreApplication::instance(),
             [self, url, size] {
                 if (!self)
                     return;
-                KFileItem item(url);
-                auto *job = KIO::filePreview(KFileItemList{item}, size.isValid() && !size.isEmpty() ? size : QSize(256, 256));
-                job->setScaleType(KIO::PreviewJob::ScaledAndCached);
-                job->setIgnoreMaximumSize(false);
-                QObject::connect(job, &KIO::PreviewJob::generated, job, [self](const KFileItem &, const QImage &img) {
-                    if (self)
-                        self->finish(img);
-                });
-                QObject::connect(job, &KIO::PreviewJob::failed, job, [self](const KFileItem &) {
-                    if (self)
-                        self->finish(QImage());
-                });
-                QObject::connect(job, &KJob::result, job, [self, job] {
-                    if (self && job->error())
-                        self->finish(QImage());
-                });
-                self->m_job = job;
+                self->m_job = platform::Thumbnailer::request(url, size.isValid() && !size.isEmpty() ? size : QSize(256, 256),
+                                                             [self](const QImage &img) {
+                                                                 if (self)
+                                                                     self->finish(img);
+                                                             });
             },
             Qt::QueuedConnection);
     }
@@ -71,17 +57,17 @@ public:
 
     void cancel() override
     {
-        QPointer<KIO::PreviewJob> job = m_job;
+        QPointer<platform::Job> job = m_job;
         QMetaObject::invokeMethod(
             QCoreApplication::instance(),
             [job] {
                 if (job)
-                    job->kill();
+                    job->cancel();
             },
             Qt::QueuedConnection);
     }
 
-    QPointer<KIO::PreviewJob> m_job;
+    QPointer<platform::Job> m_job;
 
 private:
     mutable QMutex m_mutex;
