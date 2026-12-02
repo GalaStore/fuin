@@ -75,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#21](https://github.com/GalaStore/fuin/issues/21)).
 - The trash view shows the deletion date and the original folder instead of the modification date and the type, and
   sorts by the deletion date ([#21](https://github.com/GalaStore/fuin/issues/21)).
+- The Windows Recycle Bin (each drive's `$Recycle.Bin\<SID>`, read from its `$I` records) and the macOS trash
+  (`~/.Trash` and each volume's `.Trashes/<uid>`, with the Finder "Put Back" location from `.DS_Store`) are written
+  but not compiled yet.
 
 ## [0.3.1] - 2026-11-26
 
