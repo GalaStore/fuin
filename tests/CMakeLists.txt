@@ -22,26 +22,22 @@ target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-if(NOT FUIN_WITH_KIO)
-    return()
-endif()
+add_library(fuin_core STATIC ${S}/fs/FileKind.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
+target_include_directories(fuin_core PUBLIC ${S})
+target_compile_definitions(fuin_core PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
+target_compile_options(fuin_core PUBLIC ${FUIN_WARNING_FLAGS})
+target_link_libraries(fuin_core PUBLIC Qt6::Core Qt6::Gui fuin_platform)
 
-add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp ${S}/fs/FileKind.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
-target_include_directories(fuin_foldermodel PUBLIC ${S})
-target_compile_definitions(fuin_foldermodel PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
-target_compile_options(fuin_foldermodel PUBLIC ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin_foldermodel PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent fuin_platform)
-
-add_executable(tst_foldermodel tst_foldermodel.cpp)
-target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
-add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
+# Separate from fuin_core because it needs a DirLister backend to link; without KIO it is only compiled.
+add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
+target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
 
 add_executable(tst_secretguard tst_secretguard.cpp)
-target_link_libraries(tst_secretguard PRIVATE fuin_foldermodel Qt6::Test)
+target_link_libraries(tst_secretguard PRIVATE fuin_core Qt6::Test)
 add_test(NAME tst_secretguard COMMAND tst_secretguard)
 
 add_executable(tst_config tst_config.cpp)
-target_link_libraries(tst_config PRIVATE fuin_foldermodel Qt6::Test)
+target_link_libraries(tst_config PRIVATE fuin_core Qt6::Test)
 add_test(NAME tst_config COMMAND tst_config)
 
 if(FUIN_WITH_PORTAL)
@@ -51,15 +47,10 @@ if(FUIN_WITH_PORTAL)
     target_link_libraries(tst_portallook PRIVATE Qt6::Widgets Qt6::Test)
     add_test(NAME tst_portallook COMMAND tst_portallook)
     set_tests_properties(tst_portallook PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=generic;QT_NO_XDG_DESKTOP_PORTAL=1")
-
-    add_test(NAME smoke_portal
-             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/portal_startup.sh $<TARGET_FILE:fuin> ${PROJECT_SOURCE_DIR}/packaging/fuin.portal
-                     ${CMAKE_CURRENT_BINARY_DIR}/smoke_portal)
-    set_tests_properties(smoke_portal PROPERTIES LABELS smoke SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 add_library(fuin_inspector STATIC ${S}/preview/Inspector.cpp)
-target_link_libraries(fuin_inspector PUBLIC fuin_foldermodel)
+target_link_libraries(fuin_inspector PUBLIC fuin_core)
 if(FUIN_WITH_PARQUET AND Arrow_FOUND AND Parquet_FOUND)
     target_link_libraries(fuin_inspector PUBLIC Parquet::parquet_shared Arrow::arrow_shared)
     target_compile_definitions(fuin_inspector PUBLIC FUIN_HAVE_PARQUET)
@@ -68,6 +59,25 @@ endif()
 add_executable(tst_inspector tst_inspector.cpp)
 target_link_libraries(tst_inspector PRIVATE fuin_inspector Qt6::Test)
 add_test(NAME tst_inspector COMMAND tst_inspector)
+
+add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
+set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
+
+# These need a DirLister backend or the app, which only build with KIO until #18-#26.
+if(NOT FUIN_WITH_KIO)
+    return()
+endif()
+
+add_executable(tst_foldermodel tst_foldermodel.cpp)
+target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test Qt6::DBus)
+add_test(NAME tst_foldermodel COMMAND tst_foldermodel)
+
+if(FUIN_WITH_PORTAL)
+    add_test(NAME smoke_portal
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/portal_startup.sh $<TARGET_FILE:fuin> ${PROJECT_SOURCE_DIR}/packaging/fuin.portal
+                     ${CMAKE_CURRENT_BINARY_DIR}/smoke_portal)
+    set_tests_properties(smoke_portal PROPERTIES LABELS smoke SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
 
 add_executable(bench_foldermodel bench_foldermodel.cpp)
 target_link_libraries(bench_foldermodel PRIVATE fuin_foldermodel)
@@ -80,6 +90,3 @@ foreach(mode version context mcp)
                      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/smoke_${mode} -P ${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake)
     set_tests_properties(smoke_${mode} PROPERTIES LABELS smoke ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endforeach()
-
-add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
-set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
