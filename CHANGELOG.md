@@ -47,6 +47,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sidebar watches the folders that hold its places (standard folders, projects and extra places): a place folder
   that is created, deleted or renamed shows or hides at once instead of on the next 30-second refresh
   ([#19](https://github.com/GalaStore/fuin/issues/19)).
+- Copy, move, delete, new folder, new file and rename of local files run in an own engine on a worker thread instead
+  of KIO jobs, with progress by bytes and items, speed, time left, pause and cancel. Files are cloned where the file
+  system can (`FICLONE` on btrfs/XFS: a 1 GiB copy takes under 1 ms) and copied in the kernel with `copy_file_range`
+  otherwise, keeping permissions, times and extended attributes. Copying 10 000 small files takes about 43 ms instead
+  of about 270 ms with KIO (`cp -r`: 35 ms) on tmpfs and 94 ms instead of 326 ms (`cp -r`: 75 ms) on btrfs; moving
+  them to another file system takes 180 ms instead of 700 ms (`mv`: 126 ms). A move inside a volume is a rename that
+  never replaces an existing item; across volumes the source is deleted only after everything is copied. Canceling
+  removes the file being written. KIO still runs the jobs that involve non-local URLs and the trash
+  ([#20](https://github.com/GalaStore/fuin/issues/20)).
+- When an item already exists at the destination of a local copy or move, a dialog shows the size and date of both
+  and offers Replace (Merge for two folders), Keep both (a free "name (1).ext"), Skip or Cancel, optionally for the
+  rest of the job ([#20](https://github.com/GalaStore/fuin/issues/20)).
+- Undo has its own history instead of `KIO::FileUndoManager`: copy (the copies go to the trash), move, rename, new
+  folder (while empty), new file and move to the trash ([#20](https://github.com/GalaStore/fuin/issues/20)).
+- Windows (`CopyFileExW`, `MoveFileExW`) and macOS (`copyfile` with `COPYFILE_CLONE`, `renamex_np`) copy primitives
+  are written but not compiled yet.
 - `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors,
   watching), and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
 
