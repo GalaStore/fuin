@@ -31,13 +31,13 @@ else()
 endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
-add_library(fuin_platform STATIC src/platform/Terminal.cpp)
+add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp)
 target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
-target_sources(fuin_platform PRIVATE src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h
-  src/platform/Launcher.h src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
+target_sources(fuin_platform PRIVATE src/platform/DirLister.h src/platform/FileEntry.h src/platform/FileJobRunner.h
+  src/platform/Trash.h src/platform/Clipboard.h src/platform/Launcher.h src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
 
 if(NOT FUIN_WITH_KIO)
   # shortcut: the app still needs KIO until the native backends land (#17-#26); only the platform layer builds.
@@ -59,8 +59,7 @@ find_package(KF6Solid 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
 find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
-# DirLister.h carries KFileItem until #17, so it is part of the KIO build only.
-target_sources(fuin_platform PRIVATE src/platform/DirLister.h src/platform/kio/DirLister.cpp
+target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
   src/platform/kio/Launcher.cpp src/platform/kio/DefaultApps.cpp src/platform/kio/Volumes.cpp
   src/platform/kio/Thumbnailer.cpp)

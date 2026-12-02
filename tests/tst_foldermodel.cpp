@@ -59,11 +59,11 @@ public:
     {
         QStringList out;
         for (int i = 0; i < rowCount(); ++i)
-            out << itemAt(i).text();
+            out << itemAt(i).name;
         return out;
     }
 
-    QString currentName() const { return itemAt(currentIndex()).text(); }
+    QString currentName() const { return itemAt(currentIndex()).name; }
 
     QSet<QString> selectedNames() const
     {
