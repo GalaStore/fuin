@@ -2,7 +2,10 @@
 #include "../DirListerBackend.h"
 
 #include <QFile>
+#include <QHash>
+#include <QSet>
 #include <QSocketNotifier>
+#include <QTimer>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -47,57 +50,128 @@ QString withSlash(const QString &path)
     return path.endsWith(u'/') ? path : path + u'/';
 }
 
+class InotifyWatch;
+
+// One inotify instance for the process, with a watch descriptor per folder: the per-user limit on instances is small
+// (128 on many distributions), the one on watches large. Lives on the UI thread and is never destroyed.
+struct Inotify {
+    explicit Inotify(int fd)
+        : fd(fd)
+        , notifier(fd, QSocketNotifier::Read)
+    {
+        // Reading at most every 50 ms leaves the rest queued in the kernel, which merges identical unread events:
+        // a file written to nonstop wakes the UI thread 20 times a second instead of once per write.
+        pause.setSingleShot(true);
+        pause.setInterval(50);
+        QObject::connect(&notifier, &QSocketNotifier::activated, &notifier, [this] { read(); });
+        QObject::connect(&pause, &QTimer::timeout, &notifier, [this] { notifier.setEnabled(true); });
+    }
+
+    static Inotify *instance()
+    {
+        static Inotify *const self = [] {
+            const int fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+            return fd < 0 ? nullptr : new Inotify(fd);
+        }();
+        return self;
+    }
+
+    void read();
+
+    int fd;
+    QSocketNotifier notifier;
+    QTimer pause;
+    QHash<int, QList<InotifyWatch *>> watches; // by descriptor, which watchers of the same folder share
+};
+
 class InotifyWatch final : public DirWatch
 {
 public:
-    InotifyWatch(int fd, std::function<void()> ready)
-        : m_fd(fd)
-        , m_notifier(fd, QSocketNotifier::Read)
+    InotifyWatch(int wd, std::function<void()> ready)
+        : wd(wd)
+        , m_ready(std::move(ready))
     {
-        // Quiet until take(): unread identical events merge in the kernel, so a file written nonstop wakes us once.
-        QObject::connect(&m_notifier, &QSocketNotifier::activated, &m_notifier, [this, ready = std::move(ready)] {
-            m_notifier.setEnabled(false);
-            ready();
-        });
     }
 
     ~InotifyWatch() override
     {
-        m_notifier.setEnabled(false);
-        ::close(m_fd);
+        Inotify *in = Inotify::instance();
+        const auto it = in->watches.find(wd); // none once the kernel dropped the descriptor
+        if (it == in->watches.end())
+            return;
+        it->removeOne(this);
+        if (it->isEmpty()) {
+            inotify_rm_watch(in->fd, wd);
+            in->watches.erase(it);
+        }
     }
 
     DirChanges take() override
     {
-        DirChanges c;
-        alignas(inotify_event) char buf[64 * 1024];
-        std::pair<uint32_t, QString> movedFrom;
-        for (ssize_t n; (n = ::read(m_fd, buf, sizeof buf)) > 0;) {
-            for (const char *p = buf; p < buf + n;) {
-                const auto *ev = reinterpret_cast<const inotify_event *>(p);
-                p += sizeof(inotify_event) + ev->len;
-                if (ev->mask & IN_Q_OVERFLOW)
-                    c.relist = true;
-                if (ev->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_UNMOUNT | IN_IGNORED))
-                    c.gone = true;
-                if (!ev->len)
-                    continue;
-                const QString name = QFile::decodeName(ev->name);
-                c.names.insert(name);
-                if (ev->mask & IN_MOVED_FROM)
-                    movedFrom = {ev->cookie, name};
-                else if (ev->mask & IN_MOVED_TO && ev->cookie == movedFrom.first && !movedFrom.second.isEmpty())
-                    c.renames.append({std::exchange(movedFrom, {}).second, name});
-            }
-        }
-        m_notifier.setEnabled(true);
-        return c;
+        m_signaled = false;
+        return std::exchange(changes, {});
     }
 
+    void notify()
+    {
+        if (!std::exchange(m_signaled, true))
+            m_ready();
+    }
+
+    const int wd;
+    DirChanges changes;
+
 private:
-    int m_fd;
-    QSocketNotifier m_notifier;
+    std::function<void()> m_ready;
+    bool m_signaled = false;
 };
+
+void Inotify::read()
+{
+    notifier.setEnabled(false);
+    pause.start();
+    QSet<InotifyWatch *> touched;
+    struct {
+        int wd = -1;
+        uint32_t cookie = 0;
+        QString name;
+    } movedFrom;
+    alignas(inotify_event) char buf[64 * 1024];
+    for (ssize_t n; (n = ::read(fd, buf, sizeof buf)) > 0;) {
+        for (const char *p = buf; p < buf + n;) {
+            const auto *ev = reinterpret_cast<const inotify_event *>(p);
+            p += sizeof(inotify_event) + ev->len;
+            if (ev->mask & IN_Q_OVERFLOW) {
+                for (const QList<InotifyWatch *> &list : std::as_const(watches))
+                    for (InotifyWatch *w : list) {
+                        w->changes.relist = true;
+                        touched.insert(w);
+                    }
+                continue;
+            }
+            const auto it = watches.find(ev->wd);
+            if (it == watches.end())
+                continue; // removed since
+            const QString name = ev->len ? QFile::decodeName(ev->name) : QString();
+            const bool renamed = ev->mask & IN_MOVED_TO && movedFrom.wd == ev->wd && movedFrom.cookie == ev->cookie;
+            for (InotifyWatch *w : std::as_const(*it)) {
+                touched.insert(w);
+                if (ev->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_UNMOUNT | IN_IGNORED))
+                    w->changes.gone = true;
+                if (!name.isEmpty())
+                    w->changes.names.insert(name);
+                if (renamed)
+                    w->changes.renames.append({movedFrom.name, name});
+            }
+            if (ev->mask & IN_MOVED_FROM)
+                movedFrom = {ev->wd, ev->cookie, name};
+            if (ev->mask & IN_IGNORED) // the kernel dropped the descriptor, and may hand its number out again
+                watches.erase(it);
+        }
+    }
+    for (InotifyWatch *w : std::as_const(touched))
+        w->notify();
+}
 
 }
 
@@ -140,19 +214,24 @@ bool statLocalEntry(const QString &path, const QString &name, FileEntry &e)
     return exists;
 }
 
-// shortcut: one inotify instance per open folder (the per-user default is 128 or 1024); share one if tabs hit it.
 std::unique_ptr<DirWatch> watchLocalDir(const QString &path, std::function<void()> ready)
 {
-    const int fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (fd < 0)
+    Inotify *in = Inotify::instance();
+    if (!in)
         return nullptr;
     constexpr uint32_t mask = IN_CREATE | IN_DELETE | IN_MODIFY | IN_ATTRIB | IN_MOVED_FROM | IN_MOVED_TO
         | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR | IN_EXCL_UNLINK;
-    if (inotify_add_watch(fd, QFile::encodeName(path).constData(), mask) < 0) {
-        ::close(fd);
+    const int wd = inotify_add_watch(in->fd, QFile::encodeName(path).constData(), mask);
+    if (wd < 0) {
+        if (static bool warned = false; errno == ENOSPC && !std::exchange(warned, true))
+            qWarning("No inotify watches left (fs.inotify.max_user_watches): folders such as %s show changes only "
+                     "when refreshed",
+                     qPrintable(path));
         return nullptr;
     }
-    return std::make_unique<InotifyWatch>(fd, std::move(ready));
+    auto w = std::make_unique<InotifyWatch>(wd, std::move(ready));
+    in->watches[wd].append(w.get());
+    return w;
 }
 
 }

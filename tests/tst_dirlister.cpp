@@ -254,6 +254,45 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(r.added.keys(), QStringList{u"g"_s}, kTimeout);
     }
 
+    void outOfWatches()
+    {
+        QFile limit(u"/proc/sys/user/max_inotify_watches"_s);
+        if (!limit.open(QIODevice::ReadOnly) || limit.readAll().trimmed() != "2")
+            QSKIP("Runs as tst_dirlister_watchlimit, which allows one inotify instance and two watches");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const QString &n : {u"a"_s, u"b"_s, u"c"_s})
+            QVERIFY(QDir(dir.path()).mkdir(n));
+        const auto open = [&](DirLister &l, const QString &name) {
+            QSignalSpy done(&l, &DirLister::completed);
+            l.open(QUrl::fromLocalFile(dir.filePath(name)));
+            return done.wait(kTimeout);
+        };
+        auto a = std::make_unique<DirLister>();
+        DirLister b, c;
+        Recorder ra(*a), rb(b), rc(c);
+        QVERIFY(open(*a, u"a"_s) && open(b, u"b"_s) && open(c, u"c"_s));
+
+        // a and b share the one instance; c gets no watch and changes only when refreshed.
+        writeFile(dir.filePath(u"a/x"_s), {});
+        writeFile(dir.filePath(u"b/x"_s), {});
+        writeFile(dir.filePath(u"c/x"_s), {});
+        QTRY_VERIFY_WITH_TIMEOUT(ra.added.contains(u"x"_s) && rb.added.contains(u"x"_s), kTimeout);
+        QTest::qWait(300);
+        QVERIFY(rc.idle());
+        QSignalSpy done(&c, &DirLister::completed);
+        c.update(QUrl::fromLocalFile(dir.filePath(u"c"_s)));
+        QVERIFY(done.wait(kTimeout));
+        QCOMPARE(rc.added.keys(), QStringList{u"x"_s});
+
+        // A freed watch is taken on the next refresh.
+        a.reset();
+        c.update(QUrl::fromLocalFile(dir.filePath(u"c"_s)));
+        QVERIFY(done.wait(kTimeout));
+        writeFile(dir.filePath(u"c/y"_s), {});
+        QTRY_VERIFY_WITH_TIMEOUT(rc.added.contains(u"y"_s), kTimeout);
+    }
+
     void openCancelsTheRunningListing()
     {
         QTemporaryDir big, small;
