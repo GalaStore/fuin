@@ -13,24 +13,50 @@ endif()
 option(FUIN_WITH_PARQUET "Parquet preview via Apache Arrow C++" ON)
 option(FUIN_WITH_SYNTAX "Syntax highlighting via KSyntaxHighlighting" ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  option(FUIN_WITH_KIO "File system, launching and devices through KDE Frameworks (KIO, KService, Solid)" ON)
   option(FUIN_WITH_PORTAL "Serve the xdg-desktop-portal file chooser (fuin --portal)" ON)
 endif()
 option(FUIN_BUILD_TESTS "FolderModel tests and listing benchmark (CTest)" OFF)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(FUIN_WITH_KIO OFF CACHE BOOL "KDE Frameworks are Linux-only in Fūin" FORCE)
+endif()
+
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Concurrent Network LinguistTools)
+qt_standard_project_setup(REQUIRES 6.6)
+
+if(MSVC)
+  set(FUIN_WARNING_FLAGS /W4)
+else()
+  set(FUIN_WARNING_FLAGS -Wall -Wextra -Wpedantic)
+endif()
+
+# Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
+add_library(fuin_platform STATIC src/platform/Terminal.cpp)
+target_include_directories(fuin_platform PUBLIC src)
+target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
+target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
+target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
+
+if(NOT FUIN_WITH_KIO)
+  # shortcut: the app still needs KIO until the native backends land (#17-#26); only the platform layer builds.
+  message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer only")
+  if(FUIN_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+  endif()
+  return()
+endif()
 
 # KDE's find modules (LibMount, UDev) are needed by KF6Solid's package config.
 find_package(ECM 6.0 NO_MODULE QUIET)
 if(ECM_FOUND)
   list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ECM_FIND_MODULE_DIR})
 endif()
-
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Concurrent Network LinguistTools)
 find_package(KF6KIO 6.0 REQUIRED)
 find_package(KF6Solid 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
 find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
-
-qt_standard_project_setup(REQUIRES 6.6)
 
 add_executable(fuin
   src/main.cpp
@@ -39,16 +65,10 @@ add_executable(fuin
   src/preview/Inspector.cpp src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
   src/ai/SecretGuard.cpp src/ai/ContextPacker.cpp src/ai/McpServer.cpp
   src/ipc/Ipc.cpp
-  src/platform/Terminal.cpp
 )
 target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
-if(MSVC)
-  set(FUIN_WARNING_FLAGS /W4)
-else()
-  set(FUIN_WARNING_FLAGS -Wall -Wextra -Wpedantic)
-endif()
 target_compile_options(fuin PRIVATE ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin PRIVATE
+target_link_libraries(fuin PRIVATE fuin_platform
   Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Concurrent Qt6::Network
   KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid KF6::CoreAddons KF6::Service KF6::ConfigCore)
 
