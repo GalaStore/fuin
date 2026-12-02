@@ -3,6 +3,7 @@
 #include "platform/DirLister.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -24,6 +25,13 @@ void writeFile(const QString &path, const QByteArray &data)
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size())
         qFatal("cannot write %s", qPrintable(path));
+}
+
+void append(const QString &path, const QByteArray &data)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::Append) || f.write(data) != data.size())
+        qFatal("cannot append to %s", qPrintable(path));
 }
 
 void setMtime(const QString &path, qint64 secs)
@@ -48,6 +56,8 @@ struct Recorder {
         deleted.clear();
         changed.clear();
     }
+
+    bool idle() const { return added.isEmpty() && deleted.isEmpty() && changed.isEmpty(); }
 
     QHash<QString, FileEntry> added;
     QList<QUrl> deleted;
@@ -120,6 +130,167 @@ private Q_SLOTS:
         l.update(QUrl::fromLocalFile(dir.path()));
         QVERIFY(done.wait(kTimeout));
         QVERIFY(r.added.isEmpty() && r.deleted.isEmpty() && r.changed.isEmpty());
+    }
+
+    void watchesChanges()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const QString &n : {u"keep"_s, u"gone 100%#1"_s, u"grows"_s, u"old"_s})
+            writeFile(dir.filePath(n), "x");
+        DirLister l;
+        Recorder r(l);
+        QSignalSpy started(&l, &DirLister::started);
+        QSignalSpy done(&l, &DirLister::completed);
+        l.open(QUrl::fromLocalFile(dir.path()));
+        QVERIFY(done.wait(kTimeout));
+
+        r.clear();
+        started.clear();
+        writeFile(dir.filePath(u"new"_s), {});
+        QVERIFY(QFile::remove(dir.filePath(u"gone 100%#1"_s)));
+        append(dir.filePath(u"grows"_s), "yz");
+        QVERIFY(QFile::rename(dir.filePath(u"old"_s), dir.filePath(u"renamed"_s)));
+        QTRY_VERIFY_WITH_TIMEOUT(r.changed.size() == 2 && !r.added.isEmpty() && !r.deleted.isEmpty(), kTimeout);
+        QCOMPARE(r.added.keys(), QStringList{u"new"_s});
+        QCOMPARE(r.deleted, QList<QUrl>{QUrl::fromLocalFile(dir.filePath(u"gone 100%#1"_s))});
+        QHash<QUrl, FileEntry> changed(r.changed.cbegin(), r.changed.cend());
+        QCOMPARE(changed.value(QUrl::fromLocalFile(dir.filePath(u"grows"_s))).size, qint64(3));
+        QCOMPARE(changed.value(QUrl::fromLocalFile(dir.filePath(u"old"_s))).name, u"renamed"_s);
+        QCOMPARE(started.size(), 0); // applied, not relisted
+
+        // What was applied is what update() diffs against.
+        r.clear();
+        l.update(QUrl::fromLocalFile(dir.path()));
+        QVERIFY(done.wait(kTimeout));
+        QVERIFY(r.idle());
+    }
+
+    void busyFileIsCoalesced()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.filePath(u"log"_s), {});
+        DirLister l;
+        Recorder r(l);
+        QSignalSpy started(&l, &DirLister::started);
+        QSignalSpy done(&l, &DirLister::completed);
+        l.open(QUrl::fromLocalFile(dir.path()));
+        QVERIFY(done.wait(kTimeout));
+
+        started.clear();
+        QSignalSpy changed(&l, &DirLister::itemsChanged);
+        QElapsedTimer t;
+        t.start();
+        while (!t.hasExpired(1000)) {
+            for (int i = 0; i < 100; ++i)
+                append(dir.filePath(u"log"_s), "line\n");
+            QTest::qWait(2);
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(r.changed.last().second.size, QFileInfo(dir.filePath(u"log"_s)).size(), kTimeout);
+        QVERIFY2(changed.size() <= 15, qPrintable(QString::number(changed.size())));
+        QCOMPARE(started.size(), 0);
+    }
+
+    void overflowRelists()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.filePath(u"a"_s), {});
+        writeFile(dir.filePath(u"b"_s), {});
+        DirLister l;
+        Recorder r(l);
+        QSignalSpy done(&l, &DirLister::completed);
+        l.open(QUrl::fromLocalFile(dir.path()));
+        QVERIFY(done.wait(kTimeout));
+
+        r.clear();
+        writeFile(dir.filePath(u"c"_s), {});
+        // Alternating writes do not merge in the kernel queue, and the event loop is blocked: it overflows.
+        QFile a(dir.filePath(u"a"_s)), b(dir.filePath(u"b"_s));
+        QVERIFY(a.open(QIODevice::Append | QIODevice::Unbuffered) && b.open(QIODevice::Append | QIODevice::Unbuffered));
+        for (int i = 0; i < 20000; ++i)
+            (i % 2 ? a : b).write("x");
+        QVERIFY(done.wait(kTimeout));
+        QCOMPARE(r.added.keys(), QStringList{u"c"_s});
+        QCOMPARE(r.changed.size(), 2);
+    }
+
+    void watchedFolderGoes_data()
+    {
+        QTest::addColumn<bool>("moved");
+        QTest::newRow("deleted") << false;
+        QTest::newRow("moved") << true;
+    }
+
+    void watchedFolderGoes()
+    {
+        QFETCH(bool, moved);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString sub = dir.filePath(u"sub"_s);
+        QVERIFY(QDir(dir.path()).mkdir(u"sub"_s));
+        writeFile(sub + u"/f"_s, {});
+        DirLister l;
+        Recorder r(l);
+        QSignalSpy done(&l, &DirLister::completed);
+        QSignalSpy failed(&l, &DirLister::failed);
+        l.open(QUrl::fromLocalFile(sub));
+        QVERIFY(done.wait(kTimeout));
+
+        if (moved)
+            QVERIFY(QDir(dir.path()).rename(u"sub"_s, u"elsewhere"_s));
+        else
+            QVERIFY(QDir(sub).removeRecursively());
+        QVERIFY(failed.wait(kTimeout));
+        QCOMPARE(r.deleted, QList<QUrl>{QUrl::fromLocalFile(sub + u"/f"_s)});
+
+        // A new folder at the same path is watched again.
+        QVERIFY(QDir(dir.path()).mkdir(u"sub"_s));
+        l.update(QUrl::fromLocalFile(sub));
+        QVERIFY(done.wait(kTimeout));
+        r.clear();
+        writeFile(sub + u"/g"_s, {});
+        QTRY_COMPARE_WITH_TIMEOUT(r.added.keys(), QStringList{u"g"_s}, kTimeout);
+    }
+
+    void outOfWatches()
+    {
+        QFile limit(u"/proc/sys/user/max_inotify_watches"_s);
+        if (!limit.open(QIODevice::ReadOnly) || limit.readAll().trimmed() != "2")
+            QSKIP("Runs as tst_dirlister_watchlimit, which allows one inotify instance and two watches");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const QString &n : {u"a"_s, u"b"_s, u"c"_s})
+            QVERIFY(QDir(dir.path()).mkdir(n));
+        const auto open = [&](DirLister &l, const QString &name) {
+            QSignalSpy done(&l, &DirLister::completed);
+            l.open(QUrl::fromLocalFile(dir.filePath(name)));
+            return done.wait(kTimeout);
+        };
+        auto a = std::make_unique<DirLister>();
+        DirLister b, c;
+        Recorder ra(*a), rb(b), rc(c);
+        QVERIFY(open(*a, u"a"_s) && open(b, u"b"_s) && open(c, u"c"_s));
+
+        // a and b share the one instance; c gets no watch and changes only when refreshed.
+        writeFile(dir.filePath(u"a/x"_s), {});
+        writeFile(dir.filePath(u"b/x"_s), {});
+        writeFile(dir.filePath(u"c/x"_s), {});
+        QTRY_VERIFY_WITH_TIMEOUT(ra.added.contains(u"x"_s) && rb.added.contains(u"x"_s), kTimeout);
+        QTest::qWait(300);
+        QVERIFY(rc.idle());
+        QSignalSpy done(&c, &DirLister::completed);
+        c.update(QUrl::fromLocalFile(dir.filePath(u"c"_s)));
+        QVERIFY(done.wait(kTimeout));
+        QCOMPARE(rc.added.keys(), QStringList{u"x"_s});
+
+        // A freed watch is taken on the next refresh.
+        a.reset();
+        c.update(QUrl::fromLocalFile(dir.filePath(u"c"_s)));
+        QVERIFY(done.wait(kTimeout));
+        writeFile(dir.filePath(u"c/y"_s), {});
+        QTRY_VERIFY_WITH_TIMEOUT(rc.added.contains(u"y"_s), kTimeout);
     }
 
     void openCancelsTheRunningListing()

@@ -19,7 +19,7 @@
             │ PathBar · Preview · DataTable · AiPanel      │
             └──────┬──────────────┬───────────────┬────────┘
    FolderModel ────┘   FileOps ───┘   Previewer ──┘  ContextPack, Ipc, Theme, Config, Places
- (DirLister)         (KIO jobs,       (QtConcurrent →
+ (DirLister+watch)   (KIO jobs,       (QtConcurrent →
    git badges,        undo manager,    Inspector)
    fd search)         clipboard)
                                         Inspector ── Arrow/Parquet, safetensors, GGUF, ONNX, CSV/JSON

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Backends behind DirLister: the build's native lister for local folders, KIO for other URLs.
+// Backends behind DirLister: the build's native lister and watcher for local folders, KIO for other URLs.
 #pragma once
 
+#include "DirWatch.h"
 #include "FileEntry.h"
 
 #include <atomic>
@@ -17,10 +18,13 @@ class DirLister;
 // Entries come without mimeType: FileEntry::mime() fills it on the UI thread.
 int listLocalDir(const QString &path, const std::atomic_bool &canceled, const std::function<void(FileEntry &&)> &add);
 
+// Fills e as listLocalDir would for the child name of the folder at path. False when it no longer exists.
+bool statLocalEntry(const QString &path, const QString &name, FileEntry &e);
+
 #ifdef FUIN_WITH_KIO
-// A child of q forwarding a KCoreDirLister's signals to q, and calling q->update() when the open local folder changes.
+// A child of q forwarding a KCoreDirLister's signals to q.
 QObject *newKioLister(DirLister *q);
-// Lists a non-local URL through KIO, or with a local one stops the KIO listing and watches that folder instead.
+// Lists a non-local URL through KIO, or with a local one stops the KIO listing.
 void kioOpen(QObject *kio, const QUrl &url);
 void kioUpdate(QObject *kio, const QUrl &url);
 #endif

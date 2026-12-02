@@ -18,6 +18,7 @@ aquí, tus ficheros.
   (`sftp://`, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (Solid), miniaturas,
   copiar/mover/papelera con progreso y **deshacer** (Ctrl+Z), arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
+  Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
   con esquema, filas, nulos y mín/máx (en Parquet, exactos del pie del archivo) más *Copiar SQL* y *Abrir en DuckDB*;
   **modelos** safetensors, GGUF y ONNX (parámetros, tipos, cuantización) sin cargar los pesos.

@@ -338,6 +338,17 @@ QVariantList Config::extraPlaces() const
     return out;
 }
 
+QStringList Config::placeFolders() const
+{
+    QStringList out;
+    for (const QString &r : value(QStringLiteral("places/projects"), defaultProjects()).toStringList())
+        out << expand(r);
+    for (const QString &r : value(QStringLiteral("places/extra"), defaultExtraPlaces()).toStringList())
+        if (const QStringList f = r.split(QLatin1Char('|')); f.size() >= 2)
+            out << expand(f.at(1));
+    return out;
+}
+
 QString Config::terminalSetting() const { return value(QStringLiteral("apps/terminal"), QString()).toString(); }
 void Config::setTerminalSetting(const QString &v) { setText(QStringLiteral("apps/terminal"), v); }
 QString Config::editorSetting() const { return value(QStringLiteral("apps/editor"), QString()).toString(); }

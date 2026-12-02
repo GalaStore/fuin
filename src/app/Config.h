@@ -103,6 +103,7 @@ public:
     // Places
     QStringList projectDirs() const;   // existing project folders (e.g. ~/Dev)
     QVariantList extraPlaces() const;  // [{name, path, icon}] that exist
+    QStringList placeFolders() const;  // every configured project and extra folder, existing or not
 
     static QString expand(const QString &path);
     static QString homePath();

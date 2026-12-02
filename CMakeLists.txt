@@ -36,6 +36,7 @@ if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp)
 elseif(APPLE)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp)
+  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp)
 endif()
@@ -44,7 +45,7 @@ target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
 target_sources(fuin_platform PRIVATE src/platform/FileEntry.h src/platform/DirLister.h src/platform/DirListerBackend.h
-  src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h src/platform/Launcher.h
+  src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/Trash.h src/platform/Clipboard.h src/platform/Launcher.h
   src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
 
 if(NOT FUIN_WITH_KIO)

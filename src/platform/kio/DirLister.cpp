@@ -3,10 +3,7 @@
 #include "../DirListerBackend.h"
 
 #include <KCoreDirLister>
-#include <KDirWatch>
 #include <KIO/Job>
-
-#include <QTimer>
 
 namespace platform {
 
@@ -33,7 +30,6 @@ struct KioLister : QObject {
     explicit KioLister(DirLister *q)
         : QObject(q)
         , lister(new KCoreDirLister(this))
-        , watch(new KDirWatch(this))
     {
         lister->setAutoErrorHandlingEnabled(false);
         lister->setDelayedMimeTypes(true);
@@ -65,21 +61,9 @@ struct KioLister : QObject {
         connect(lister, &KCoreDirLister::jobError, q, [q](KIO::Job *job) {
             Q_EMIT q->failed(job->errorString());
         });
-
-        // shortcut: KDirWatch and a full native relist per burst of changes, until #19 applies watcher events itself.
-        relist.setSingleShot(true);
-        relist.setInterval(100);
-        connect(&relist, &QTimer::timeout, q, [this, q] { q->update(QUrl::fromLocalFile(watched)); });
-        connect(watch, &KDirWatch::dirty, this, [this] {
-            if (!relist.isActive())
-                relist.start();
-        });
     }
 
     KCoreDirLister *lister;
-    KDirWatch *watch;
-    QTimer relist;
-    QString watched;
 };
 
 }
@@ -92,9 +76,6 @@ QObject *newKioLister(DirLister *q)
 void kioOpen(QObject *kio, const QUrl &url)
 {
     auto *k = static_cast<KioLister *>(kio);
-    k->relist.stop();
-    if (!k->watched.isEmpty())
-        k->watch->removeDir(std::exchange(k->watched, {}));
     if (!url.isLocalFile()) {
         k->lister->openUrl(url);
         return;
@@ -103,8 +84,6 @@ void kioOpen(QObject *kio, const QUrl &url)
         k->lister->stop();
         k->lister->forgetDirs(last);
     }
-    k->watched = url.toLocalFile();
-    k->watch->addDir(k->watched);
 }
 
 void kioUpdate(QObject *kio, const QUrl &url)

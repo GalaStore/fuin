@@ -29,7 +29,7 @@ pattern; token-shaped strings are built at run time so no literal looks like a r
 `fuin.conf` accessors behind *Ajustes* (automatic values, empty lists, restoring defaults, change signals) against a
 throwaway config under `~/.qttest`. `tst_icons` checks the bundled icon font against the icons used in the QML. `tst_dragdrop` checks that a file drag reaches a drop area inside its own pane. `tst_terminal` checks the terminal launch arguments of `src/platform/Terminal.cpp`, and `tst_foldermodel` also
 covers the git branch and dirty count of a folder (it creates a throwaway repository and is skipped without `git`).
-`tst_dirlister` checks the native folder lister (hidden files, symlinks, refresh diffs, cancellation). `bench_foldermodel` times listing folders in creation and shuffled order. The `smoke` tests (`tests/smoke.cmake`, a plain CMake script) run the built
+`tst_dirlister` checks the native folder lister and watcher (hidden files, symlinks, refresh diffs, cancellation, applied changes). `tst_placesmodel` checks that the sidebar reloads when a place folder appears or goes. `tst_dirlister_watchlimit` checks the fallback when inotify watches run out (skipped without unprivileged user namespaces). `bench_foldermodel` times listing folders in creation and shuffled order. The `smoke` tests (`tests/smoke.cmake`, a plain CMake script) run the built
 `fuin` headless: `--version`, `--context` in Markdown and XML on a generated fixture folder whose `.env` must stay out
 of the pack, and `--mcp` (initialize, the 11 `fuin_*` tools, `fuin_read_file` refusing the `.env`). `smoke_portal`
 (`tests/portal_startup.sh`) starts the real xdg-desktop-portal frontend on a private session bus and requires it

@@ -31,6 +31,20 @@ target_link_libraries(fuin_core PUBLIC Qt6::Core Qt6::Gui fuin_platform)
 add_executable(tst_dirlister tst_dirlister.cpp)
 target_link_libraries(tst_dirlister PRIVATE fuin_platform Qt6::Test)
 add_test(NAME tst_dirlister COMMAND tst_dirlister)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # A user namespace lowers the inotify limits without root; skipped where unprivileged namespaces are off.
+    # One instance for all DirListers, plus the one KDirWatch takes in KIO builds.
+    if(FUIN_WITH_KIO)
+        set(instances 2)
+    else()
+        set(instances 1)
+    endif()
+    add_test(NAME tst_dirlister_watchlimit COMMAND sh -c [=[
+        unshare -Ur true 2>/dev/null || exit 77
+        exec unshare -Ur sh -c 'echo "$1" >/proc/sys/user/max_inotify_instances && echo 2 >/proc/sys/user/max_inotify_watches && exec "$0" outOfWatches' "$@"
+    ]=] sh $<TARGET_FILE:tst_dirlister> ${instances})
+    set_tests_properties(tst_dirlister_watchlimit PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
 target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
@@ -79,6 +93,10 @@ set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First pu
 if(NOT FUIN_WITH_KIO)
     return()
 endif()
+
+add_executable(tst_placesmodel tst_placesmodel.cpp ${S}/fs/PlacesModel.cpp)
+target_link_libraries(tst_placesmodel PRIVATE fuin_core Qt6::Test)
+add_test(NAME tst_placesmodel COMMAND tst_placesmodel)
 
 if(FUIN_WITH_PORTAL)
     add_test(NAME smoke_portal

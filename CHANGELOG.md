@@ -34,10 +34,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `recentlyused:/`) ([#18](https://github.com/GalaStore/fuin/issues/18)).
 - Windows (`FindFirstFileExW`) and macOS (`getattrlistbulk`) listers are written but not compiled or run yet: those
   builds still need the remaining backends.
-- Without KIO a listed folder is not watched until native change watching lands
-  ([#19](https://github.com/GalaStore/fuin/issues/19)); in KIO builds a `KDirWatch` on the open folder refreshes it.
-- `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors),
-  and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
+- The open local folder is watched natively in every build (inotify on Linux) instead of through `KDirWatch`.
+  Changes from other programs are applied one by one (additions, deletions, updates, and renames that keep the item
+  and its selection) instead of relisting the folder, and a burst is gathered into one check every 100 ms. With a file
+  appended to nonstop in a 50 000-entry folder, Fūin uses about 0.2% of a core instead of about 18% (21 full relists
+  in 10 s), and a change shows after about 110 ms instead of about 700 ms. Lost events fall back to a relist, and a
+  watched folder that is deleted or moved empties and reports an error. On Linux every watched folder shares one
+  inotify instance, so many tabs stay under the per-user instance limit; when the system runs out of inotify watches,
+  a folder shows changes only when refreshed and takes a watch again once one is free. Windows
+  (`ReadDirectoryChangesW`) and macOS (FSEvents) watchers are written but not compiled yet
+  ([#19](https://github.com/GalaStore/fuin/issues/19)).
+- The sidebar watches the folders that hold its places (standard folders, projects and extra places): a place folder
+  that is created, deleted or renamed shows or hides at once instead of on the next 30-second refresh
+  ([#19](https://github.com/GalaStore/fuin/issues/19)).
+- `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors,
+  watching), and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
 
 ## [0.3.1] - 2026-11-26
 

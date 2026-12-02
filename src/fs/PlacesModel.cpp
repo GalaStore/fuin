@@ -2,6 +2,7 @@
 #include "PlacesModel.h"
 #include "../app/Config.h"
 #include "../app/Format.h"
+#include "../platform/DirWatch.h"
 #include "../platform/Volumes.h"
 
 #include <QDir>
@@ -18,8 +19,13 @@ PlacesModel::PlacesModel(QObject *parent)
     connect(&m_usageTimer, &QTimer::timeout, this, &PlacesModel::reload);
     connect(Config::instance(), &Config::placesChanged, this, &PlacesModel::reload);
     m_usageTimer.start();
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(100);
+    connect(&m_settle, &QTimer::timeout, this, &PlacesModel::checkPlaces);
     reload();
 }
+
+PlacesModel::~PlacesModel() = default;
 
 int PlacesModel::rowCount(const QModelIndex &parent) const
 {
@@ -75,11 +81,16 @@ void PlacesModel::reload()
         {QStandardPaths::DocumentsLocation, QT_TR_NOOP("Documents"), "description"}, {QStandardPaths::PicturesLocation, QT_TR_NOOP("Pictures"), "image"},
         {QStandardPaths::MusicLocation, QT_TR_NOOP("Music"), "music_note"},         {QStandardPaths::MoviesLocation, QT_TR_NOOP("Videos"), "movie"},
     };
+    QStringList folders = Config::instance()->placeFolders();
     for (const Std &s : stds) {
         const QString p = QStandardPaths::writableLocation(s.loc);
-        if (!p.isEmpty() && p != home && QFileInfo(p).isDir())
+        if (p.isEmpty() || p == home)
+            continue;
+        folders << p;
+        if (QFileInfo(p).isDir())
             place(places, tr(s.name), p, QString::fromLatin1(s.icon));
     }
+    watchPlaces(folders);
     place(places, tr("Recent"), QStringLiteral("recentlyused:/files"), QStringLiteral("schedule"));
     for (const QVariant &v : Config::instance()->extraPlaces()) {
         const QVariantMap m = v.toMap();
@@ -135,6 +146,40 @@ void PlacesModel::reload()
     m_entries = out;
     endResetModel();
     Q_EMIT countChanged();
+}
+
+void PlacesModel::watchPlaces(const QStringList &folders)
+{
+    std::map<QString, QSet<QString>> want;
+    for (const QString &f : folders) {
+        const QFileInfo fi(QDir::cleanPath(f));
+        want[fi.absolutePath()].insert(fi.fileName());
+    }
+    std::erase_if(m_watches, [&](const auto &w) { return !want.contains(w.first); });
+    for (auto &[parent, names] : want) {
+        Watched &w = m_watches[parent];
+        w.names = std::move(names);
+        if (!w.watch) // retried on each reload while the parent is missing
+            w.watch = platform::watchLocalDir(parent, [this] {
+                if (!m_settle.isActive())
+                    m_settle.start();
+            });
+    }
+}
+
+void PlacesModel::checkPlaces()
+{
+    bool changed = false;
+    for (auto &[parent, w] : m_watches) {
+        if (!w.watch)
+            continue;
+        const platform::DirChanges c = w.watch->take();
+        changed |= c.relist || c.gone || c.names.intersects(w.names);
+        if (c.gone)
+            w.watch.reset();
+    }
+    if (changed)
+        reload();
 }
 
 void PlacesModel::mount(const QString &udi)

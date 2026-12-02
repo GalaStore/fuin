@@ -267,7 +267,7 @@ private Q_SLOTS:
     void renameLeavesAndEnters()
     {
 #ifndef FUIN_WITH_KIO
-        QSKIP("Needs a FileJobRunner backend (#20) and change watching (#19)");
+        QSKIP("Needs a FileJobRunner backend (#20)");
 #else
         if (!QDBusConnection::sessionBus().isConnected())
             QSKIP("Rename notifications need a D-Bus session bus (run under dbus-run-session)");
@@ -296,6 +296,31 @@ private Q_SLOTS:
         QCOMPARE(m.indexOfUrl(m.path(u"other6"_s)), -1);
         QCOMPARE(m.currentName(), u"file4"_s);
 #endif
+    }
+
+    void externalChangesKeepSelection()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QStringList expected = populate(dir.path(), 100, false);
+        Model m;
+        QVERIFY(m.list(dir.path()));
+        m.select({u"file2"_s, u"file4"_s, u"file6"_s}, u"file4"_s);
+        const auto mv = [&](const QString &from, const QString &to) { return QFile::rename(m.path(from), m.path(to)); };
+
+        QVERIFY(mv(u"file4"_s, u"file4b"_s));
+        QTRY_VERIFY_WITH_TIMEOUT(m.indexOfUrl(m.path(u"file4b"_s)) >= 0, kTimeout);
+        QCOMPARE(m.selectedNames(), (QSet<QString>{u"file2"_s, u"file4b"_s, u"file6"_s}));
+        QCOMPARE(m.currentName(), u"file4b"_s);
+
+        QVERIFY(mv(u"file2"_s, u".file2"_s));
+        QVERIFY(QFile::remove(m.path(u"file6"_s)));
+        createFile(m.path(u"file0new"_s));
+        QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), int(expected.size()) - 1, kTimeout);
+        QCOMPARE(m.indexOfUrl(m.path(u"file2"_s)), -1);
+        QVERIFY(m.indexOfUrl(m.path(u"file0new"_s)) >= 0);
+        QCOMPARE(m.selectedNames(), QSet<QString>{u"file4b"_s});
+        QCOMPARE(m.currentName(), u"file4b"_s);
     }
 
     void massDelete()
