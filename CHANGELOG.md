@@ -168,11 +168,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asks for sample rows. Without DuckDB the schema and statistics still show, with a note on how to get the rows.
   Fūin does not link DuckDB; *Open in DuckDB* still uses the `duckdb` command, and CSV and JSON previews keep their
   own parsers ([#28](https://github.com/GalaStore/fuin/issues/28)).
+- Recursive search runs in process instead of starting `fd` and `rg` (or `find` and `grep` when they were missing):
+  folders are listed through the native listers on a pool of threads that steal folders and files from each other.
+  It skips what fd and ripgrep skipped: hidden entries unless they are shown, `.git`, and the rules of `.gitignore`
+  inside a git repository, `.git/info/exclude`, the global git excludes file, `.ignore` and `.fdignore` (names) or
+  `.rgignore` (content), from the searched folder and the folders above it. Symbolic links are listed but never
+  followed or read, and content search skips binary files. Results stream into the view as before and a newer query
+  cancels the running one; a query with `*` or `?` matches names as a glob. MCP `fuin_search` returns the same
+  results as with fd and ripgrep, now sorted by path, still without secret files, and gains `match` (`substring`,
+  `glob` or `fuzzy`) and `regex` (content as a regular expression, through `QRegularExpression`); `truncated` now
+  tells when the results were cut at the limit. On a warm generated corpus, searching 100 000 file names takes
+  9.5 ms instead of 10.2 ms with fd, and the content of 20 000 files of 8 KiB 9.0 ms instead of 9.2 ms with ripgrep
+  (a regular expression: 12.7 ms instead of 9.5 ms) ([#29](https://github.com/GalaStore/fuin/issues/29)).
 
 ### Removed
 
 - The `FUIN_WITH_PARQUET` CMake option and the Apache Arrow dependency; CI no longer builds a configuration without
   Parquet ([#28](https://github.com/GalaStore/fuin/issues/28)).
+- Fūin no longer needs `fd` or `ripgrep` ([#29](https://github.com/GalaStore/fuin/issues/29)).
 
 ## [0.3.1] - 2026-11-26
 
