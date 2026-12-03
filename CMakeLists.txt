@@ -74,10 +74,35 @@ if(FUIN_WITH_SFTP)
   endif()
 endif()
 
+include(GNUInstallDirs)
+
+# Code shared by the command line and the GUI. It needs Qt Core only, so `fuin --version`, `--mcp` and `--context`
+# start without Qt GUI, Qt Quick or KDE Frameworks.
+add_library(fuin_core STATIC src/ai/McpServer.cpp src/ai/ContextPacker.cpp src/ai/SecretGuard.cpp src/app/Config.cpp
+  src/fs/FileKind.cpp src/fs/Search.cpp src/ipc/IpcClient.cpp src/preview/Inspector.cpp src/preview/Parquet.cpp)
+target_compile_options(fuin_core PUBLIC ${FUIN_WARNING_FLAGS})
+target_link_libraries(fuin_core PUBLIC fuin_platform Qt6::Core)
+if(WIN32)
+  target_link_libraries(fuin_core PRIVATE Qt6::Network)
+endif()
+
+# The `fuin` command. The GUI is a separate executable it replaces itself with (exec), installed out of PATH.
+add_executable(fuin src/main.cpp)
+file(RELATIVE_PATH FUIN_GUI_FROM_BINDIR ${CMAKE_INSTALL_FULL_BINDIR} ${CMAKE_INSTALL_FULL_LIBEXECDIR}/fuin/fuin-gui)
+target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" FUIN_GUI_FROM_BINDIR="${FUIN_GUI_FROM_BINDIR}")
+target_link_libraries(fuin PRIVATE fuin_core)
+# fuin_platform's public Qt GUI and KIO libraries are dropped unless the command line really uses them.
+if(APPLE)
+  target_link_options(fuin PRIVATE LINKER:-dead_strip_dylibs)
+elseif(NOT WIN32)
+  target_link_options(fuin PRIVATE LINKER:--as-needed)
+endif()
+install(TARGETS fuin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
 if(NOT FUIN_WITH_KIO)
-  # shortcut: the app still needs KIO for Clipboard and Launcher::open/openWithDialog, which have no native backends yet;
-  # only the platform layer and the tests that do not need the app build.
-  message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer and tests only")
+  # shortcut: the GUI still needs KIO for Clipboard and Launcher::open/openWithDialog, which have no native backends yet;
+  # only the platform layer, the command line and the tests that do not need the GUI build.
+  message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer, the command line and tests only")
   if(FUIN_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
@@ -99,44 +124,43 @@ target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/Launcher.cpp)
 target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::ConfigCore)
 
-add_executable(fuin
-  src/main.cpp
-  src/app/Config.cpp src/app/Theme.cpp src/app/AppInfo.cpp src/app/DefaultAppsModel.cpp src/app/IconProvider.cpp
-  src/fs/FileKind.cpp src/fs/FolderModel.cpp src/fs/FileOps.cpp src/fs/PlacesModel.cpp src/fs/Search.cpp src/fs/ThumbnailProvider.cpp
-  src/preview/Inspector.cpp src/preview/Parquet.cpp src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
-  src/ai/SecretGuard.cpp src/ai/ContextPacker.cpp src/ai/ContextPack.cpp src/ai/McpServer.cpp
-  src/ipc/Ipc.cpp src/ipc/IpcClient.cpp
+add_executable(fuin-gui
+  src/app/main.cpp
+  src/app/Theme.cpp src/app/AppInfo.cpp src/app/DefaultAppsModel.cpp src/app/IconProvider.cpp
+  src/fs/FolderModel.cpp src/fs/FileOps.cpp src/fs/PlacesModel.cpp src/fs/ThumbnailProvider.cpp
+  src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
+  src/ai/ContextPack.cpp
+  src/ipc/Ipc.cpp
 )
 if(WIN32)
-  target_sources(fuin PRIVATE src/app/fuin.manifest)
+  target_sources(fuin-gui PRIVATE src/app/fuin.manifest)
 endif()
-target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
-target_compile_options(fuin PRIVATE ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin PRIVATE fuin_platform
+target_compile_definitions(fuin-gui PRIVATE FUIN_VERSION="${PROJECT_VERSION}")
+target_link_libraries(fuin-gui PRIVATE fuin_core
   Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Concurrent Qt6::Network)
 
 if(FUIN_WITH_SYNTAX)
   find_package(KF6SyntaxHighlighting 6.0)
   if(KF6SyntaxHighlighting_FOUND)
-    target_link_libraries(fuin PRIVATE KF6::SyntaxHighlighting)
-    target_compile_definitions(fuin PRIVATE FUIN_HAVE_KSYNTAX)
+    target_link_libraries(fuin-gui PRIVATE KF6::SyntaxHighlighting)
+    target_compile_definitions(fuin-gui PRIVATE FUIN_HAVE_KSYNTAX)
   endif()
 endif()
 
 if(FUIN_WITH_PORTAL)
   find_package(Qt6 REQUIRED COMPONENTS DBus)
-  target_sources(fuin PRIVATE src/portal/FileChooserPortal.cpp src/portal/PortalLook.cpp)
-  target_link_libraries(fuin PRIVATE Qt6::DBus)
-  target_compile_definitions(fuin PRIVATE FUIN_WITH_PORTAL)
+  target_sources(fuin-gui PRIVATE src/portal/FileChooserPortal.cpp src/portal/PortalLook.cpp)
+  target_link_libraries(fuin-gui PRIVATE Qt6::DBus)
+  target_compile_definitions(fuin-gui PRIVATE FUIN_WITH_PORTAL)
 endif()
 
 file(GLOB FUIN_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml qml/*.js)
-qt_add_resources(fuin fuin_ui
+qt_add_resources(fuin-gui fuin_ui
   PREFIX "/"
   FILES ${FUIN_QML} assets/tomoe.svg assets/konoha.svg assets/leaf.svg assets/fuin.svg assets/fonts/FuinIcons.ttf)
 
 # The QML lives in a plain resource, not a QML module, so lupdate is pointed at it explicitly.
-qt_add_translations(fuin
+qt_add_translations(fuin-gui
   TS_FILES i18n/fuin_es.ts
   SOURCES ${FUIN_QML}
   RESOURCE_PREFIX /i18n
@@ -147,8 +171,7 @@ if(FUIN_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 
-include(GNUInstallDirs)
-install(TARGETS fuin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS fuin-gui RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/fuin)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   install(FILES packaging/fuin.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES assets/fuin.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

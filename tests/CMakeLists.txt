@@ -22,12 +22,6 @@ target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-add_library(fuin_core STATIC ${S}/fs/FileKind.cpp ${S}/fs/Search.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
-target_include_directories(fuin_core PUBLIC ${S})
-target_compile_definitions(fuin_core PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
-target_compile_options(fuin_core PUBLIC ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin_core PUBLIC Qt6::Core Qt6::Gui fuin_platform)
-
 add_executable(tst_dirlister tst_dirlister.cpp)
 target_link_libraries(tst_dirlister PRIVATE fuin_platform Qt6::Test)
 add_test(NAME tst_dirlister COMMAND tst_dirlister)
@@ -148,11 +142,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME tst_volumes COMMAND tst_volumes)
 endif()
 
-add_library(fuin_inspector STATIC ${S}/preview/Inspector.cpp ${S}/preview/Parquet.cpp)
-target_link_libraries(fuin_inspector PUBLIC fuin_core)
-
 add_executable(tst_inspector tst_inspector.cpp)
-target_link_libraries(tst_inspector PRIVATE fuin_inspector Qt6::Test)
+target_link_libraries(tst_inspector PRIVATE fuin_core Qt6::Test)
 target_compile_definitions(tst_inspector PRIVATE FUIN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME tst_inspector COMMAND tst_inspector)
 add_test(NAME tst_inspector_noduckdb COMMAND tst_inspector parquetRows)
@@ -160,14 +151,21 @@ set_tests_properties(tst_inspector_noduckdb PROPERTIES ENVIRONMENT "FUIN_DUCKDB_
 
 if(FUIN_BUILD_FUZZERS)
     add_executable(fuzz_parquet fuzz_parquet.cpp)
-    target_link_libraries(fuzz_parquet PRIVATE fuin_inspector)
+    target_link_libraries(fuzz_parquet PRIVATE fuin_core)
     target_link_options(fuzz_parquet PRIVATE -fsanitize=fuzzer)
 endif()
 
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
 set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
 
-# These need the app, which only builds with KIO until Clipboard and Launcher have native backends.
+foreach(mode version context mcp)
+    add_test(NAME smoke_${mode}
+             COMMAND ${CMAKE_COMMAND} -DFUIN=$<TARGET_FILE:fuin> -DMODE=${mode} -DVERSION=${PROJECT_VERSION}
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/smoke_${mode} -P ${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake)
+    set_tests_properties(smoke_${mode} PROPERTIES LABELS smoke ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+endforeach()
+
+# These need the GUI, which only builds with KIO until Clipboard and Launcher have native backends.
 if(NOT FUIN_WITH_KIO)
     return()
 endif()
@@ -179,12 +177,6 @@ if(FUIN_WITH_PORTAL)
     set_tests_properties(smoke_portal PROPERTIES LABELS smoke SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
-foreach(mode version context mcp)
-    add_test(NAME smoke_${mode}
-             COMMAND ${CMAKE_COMMAND} -DFUIN=$<TARGET_FILE:fuin> -DMODE=${mode} -DVERSION=${PROJECT_VERSION}
-                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/smoke_${mode} -P ${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake)
-    set_tests_properties(smoke_${mode} PROPERTIES LABELS smoke ENVIRONMENT QT_QPA_PLATFORM=offscreen)
-endforeach()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(bench_startup bench_startup.cpp)
