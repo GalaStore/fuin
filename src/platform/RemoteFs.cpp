@@ -3,11 +3,16 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMetaMethod>
+#include <QPointer>
+#include <QTemporaryDir>
 #include <QThread>
+#include <QThreadPool>
 
+#include <algorithm>
 #include <cerrno>
 
 namespace sfs = std::filesystem;
@@ -131,6 +136,48 @@ std::error_code upload(const QString &localPath, RemoteFs &fs, const QString &pa
         return ec;
     progress(done);
     return fs.setAttributes(path, perms, mtime);
+}
+
+void localCopies(const QList<QUrl> &urls, QObject *context, std::function<void(const QList<QUrl> &files, const QString &error)> done)
+{
+    if (std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &u) { return u.isLocalFile(); })) {
+        done(urls, {});
+        return;
+    }
+    QThreadPool::globalInstance()->start([urls, guard = QPointer<QObject>(context), done = std::move(done)] {
+        static const QTemporaryDir copies;
+        static std::atomic_int next = 0;
+        QList<QUrl> files;
+        QString error;
+        for (const QUrl &url : urls) {
+            if (url.isLocalFile()) {
+                files << url;
+                continue;
+            }
+            const auto fs = RemoteFs::get(url, error);
+            const QString dir = copies.filePath(QString::number(next++));
+            const QString file = dir + u'/' + url.fileName(QUrl::FullyDecoded);
+            std::error_code ec = std::make_error_code(std::errc::io_error);
+            if (fs && QDir().mkpath(dir))
+                ec = download(*fs, url.path(QUrl::FullyDecoded), file, [](qint64) { return true; });
+            if (ec) {
+                if (fs)
+                    error = QString::fromLocal8Bit(ec.message());
+                error = QCoreApplication::translate("RemoteFs", "«%1»: %2").arg(url.toDisplayString(), error);
+                files.clear();
+                break;
+            }
+            files << QUrl::fromLocalFile(file);
+        }
+        // Queued on the application object, which outlives every context.
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [guard, done, files, error] {
+                if (guard)
+                    done(files, error);
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 RemoteAuth *RemoteAuth::instance()

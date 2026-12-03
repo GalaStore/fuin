@@ -427,7 +427,7 @@ QVariantList FileOps::openWithApps(const QString &mimeType) const
 
 void FileOps::openWith(const QString &storageId, const QStringList &urls)
 {
-    platform::Launcher::openWith(storageId, toUrls(urls));
+    platform::Launcher::openWith(storageId, toUrls(urls), this, [this](const QString &error) { Q_EMIT notify(error, QStringLiteral("error"), false); });
 }
 
 void FileOps::openWithDialog(const QStringList &urls)

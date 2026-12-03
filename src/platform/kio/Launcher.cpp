@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "../DefaultApps.h"
 #include "../Launcher.h"
 
 #include <KConfig>
@@ -7,7 +8,6 @@
 #include <KIO/JobUiDelegate>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/OpenUrlJob>
-#include <KService>
 #include <KSharedConfig>
 
 #include <QFileInfo>
@@ -29,18 +29,6 @@ void open(const QUrl &url, QObject *context, std::function<void(const QString &m
             onError(job->errorString());
     });
     job->start();
-}
-
-bool openWith(const QString &appId, const QList<QUrl> &urls)
-{
-    const KService::Ptr service = KService::serviceByStorageId(appId);
-    if (!service)
-        return false;
-    auto *job = new KIO::ApplicationLauncherJob(service);
-    job->setUrls(urls);
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    job->start();
-    return true;
 }
 
 void openWithDialog(const QList<QUrl> &urls)
@@ -75,9 +63,8 @@ void setTerminal(const QString &terminal, bool replace)
     KConfigGroup general(&local, QStringLiteral("General"));
     general.writePathEntry("TerminalApplication", terminal);
     // KTerminalLauncherJob prefers TerminalService (a desktop file id) when it is set.
-    const KService::Ptr service = KService::serviceByDesktopName(QFileInfo(terminal).fileName());
-    if (service && service->isApplication())
-        general.writeEntry("TerminalService", service->storageId());
+    if (const auto app = DefaultApps::find(QFileInfo(terminal).fileName() + QStringLiteral(".desktop")))
+        general.writeEntry("TerminalService", app->id);
     else
         general.deleteEntry("TerminalService");
     local.sync();
