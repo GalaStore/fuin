@@ -974,7 +974,7 @@ Ajustes: %2</translation>
 <context>
     <name>DataTable</name>
     <message>
-        <location filename="../qml/DataTable.qml" line="+24"/>
+        <location filename="../qml/DataTable.qml" line="+28"/>
         <source>%1 rows</source>
         <translation>%1 filas</translation>
     </message>
@@ -994,7 +994,7 @@ Ajustes: %2</translation>
         <translation>Datos</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+20"/>
         <source>Exact statistics from the Parquet footer (without reading the data).</source>
         <translation>Estadísticas exactas del pie del Parquet (sin leer los datos).</translation>
     </message>
@@ -1902,7 +1902,7 @@ Ajustes: %2</translation>
         <translation>%1 líneas no son objetos JSON</translation>
     </message>
     <message>
-        <location filename="../src/preview/Parquet.cpp" line="+687"/>
+        <location filename="../src/preview/Parquet.cpp" line="+689"/>
         <location line="+129"/>
         <source>Malformed Parquet footer.</source>
         <translation>Pie de archivo Parquet mal formado.</translation>
@@ -1941,6 +1941,21 @@ Ajustes: %2</translation>
         <location line="+2"/>
         <source>Not a Parquet file.</source>
         <translation>No es un archivo Parquet.</translation>
+    </message>
+    <message>
+        <location line="+75"/>
+        <source>Install DuckDB (libduckdb) to see the first rows. The schema and statistics come from the Parquet footer.</source>
+        <translation>Instala DuckDB (libduckdb) para ver las primeras filas. El esquema y las estadísticas vienen del pie del archivo Parquet.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>DuckDB could not start.</source>
+        <translation>DuckDB no pudo iniciarse.</translation>
+    </message>
+    <message>
+        <location line="+42"/>
+        <source>DuckDB could not read the rows: %1</source>
+        <translation>DuckDB no pudo leer las filas: %1</translation>
     </message>
     <message>
         <location filename="../src/preview/Inspector.cpp" line="+11"/>
@@ -2533,7 +2548,7 @@ Ajustes: %2</translation>
 <context>
     <name>Previewer</name>
     <message>
-        <location filename="../src/preview/Previewer.cpp" line="+49"/>
+        <location filename="../src/preview/Previewer.cpp" line="+56"/>
         <source>Larger than %1 MiB: not downloaded for a preview</source>
         <translation>Más de %1 MiB: no se descarga para la vista previa</translation>
     </message>

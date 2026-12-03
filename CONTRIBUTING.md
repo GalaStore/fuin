@@ -23,7 +23,10 @@ safetensors, GGUF v2/v3 and ONNX headers). Its Parquet cases read the footers of
 (written by DuckDB and by pyarrow, with flat, nested and logical types) and compare schema and statistics with what
 Apache Arrow reported; they also feed the footer reader damaged files, hand-made malformed footers, every truncation
 of the real footers and 20 000 seeded random mutations of them, which must all give an error or a table, never a
-crash. `tst_secretguard` has a positive and a negative case for every secret file name and token
+crash. Its first rows come from DuckDB (`pacman -S duckdb`), which Fūin loads at run time and never links: the test checks
+them when `libduckdb` is installed and is skipped otherwise, and `tst_inspector_noduckdb` runs it with
+`FUIN_DUCKDB_LIBRARY` pointing at a missing library to check the note shown without DuckDB. Set
+`FUIN_DUCKDB_LIBRARY` to a full path to use a `libduckdb` outside the library search path. `tst_secretguard` has a positive and a negative case for every secret file name and token
 pattern; token-shaped strings are built at run time so no literal looks like a real key. `tst_config` covers the
 `fuin.conf` accessors behind *Ajustes* (automatic values, empty lists, restoring defaults, change signals) against a
 throwaway config under `~/.qttest`. `tst_icons` checks the bundled icon font against the icons used in the QML. `tst_dragdrop` checks that a file drag reaches a drop area inside its own pane. `tst_terminal` checks the terminal launch arguments of `src/platform/Terminal.cpp`, and `tst_foldermodel` also

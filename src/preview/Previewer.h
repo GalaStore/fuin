@@ -2,6 +2,7 @@
 // QML-facing async wrapper around Inspector (runs in the thread pool, latest request wins).
 #pragma once
 
+#include <QFuture>
 #include <QObject>
 #include <QVariantMap>
 
@@ -18,6 +19,8 @@ public:
     QVariantMap result() const { return m_result; }
     bool busy() const { return m_busy; }
     Q_INVOKABLE void reload();
+    // Adds the first rows of a Parquet result, which reload() leaves out so DuckDB loads only when they are wanted.
+    Q_INVOKABLE void loadRows();
     // SQL snippet to query this data file with DuckDB.
     Q_INVOKABLE QString duckdbSql(const QString &path) const;
 
@@ -27,6 +30,8 @@ Q_SIGNALS:
     void busyChanged();
 
 private:
+    void run(const QFuture<QVariantMap> &future, bool merge);
+
     QString m_source;
     QVariantMap m_result;
     bool m_busy = false;

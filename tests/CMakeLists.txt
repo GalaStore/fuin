@@ -144,6 +144,8 @@ add_executable(tst_inspector tst_inspector.cpp)
 target_link_libraries(tst_inspector PRIVATE fuin_inspector Qt6::Test)
 target_compile_definitions(tst_inspector PRIVATE FUIN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME tst_inspector COMMAND tst_inspector)
+add_test(NAME tst_inspector_noduckdb COMMAND tst_inspector parquetRows)
+set_tests_properties(tst_inspector_noduckdb PROPERTIES ENVIRONMENT "FUIN_DUCKDB_LIBRARY=${CMAKE_CURRENT_BINARY_DIR}/missing/libduckdb")
 
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
 set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")

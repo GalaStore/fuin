@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Parquet without Arrow: the footer's FileMetaData (Thrift compact protocol) is decoded here for the schema, row
 // groups, codecs and column statistics. Files are untrusted: every read is bounds-checked, and sizes, counts and
-// nesting are capped, so a malformed footer gives an error instead of a crash or a huge allocation.
+// nesting are capped, so a malformed footer gives an error instead of a crash or a huge allocation. The first rows
+// come from DuckDB's C API, loaded at run time only when rows are asked for.
 #include "Inspector.h"
 
 #include <QCoreApplication>
@@ -9,6 +10,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFloat16>
+#include <QLibrary>
 #include <QTimeZone>
 #include <QtEndian>
 
@@ -817,5 +819,131 @@ QVariantMap Inspector::inspectParquet(const QString &path, const Options &opts)
     const QByteArray footer = f.read(len);
     if (footer.size() != len)
         return error(f.errorString());
-    return parquetFooter(footer, opts);
+    QVariantMap t = parquetFooter(footer, opts);
+    if (opts.parquetRows && opts.maxRows > 0 && t.value(u"kind"_s) == "table"_L1)
+        t.insert(parquetRows(path, opts));
+    return t;
+}
+
+namespace {
+
+// The parts of DuckDB's stable C API in use, declared here so that building needs no DuckDB (see duckdb.h).
+struct DuckResult {
+    quint64 columnCount, rowCount, rowsChanged;
+    void *columns;
+    char *error;
+    void *internal;
+};
+
+union DuckString {
+    struct {
+        quint32 length;
+        char prefix[4];
+        const char *ptr;
+    } pointer;
+    struct {
+        quint32 length;
+        char inlined[12];
+    } inlined;
+};
+
+struct DuckDb {
+    int (*open)(const char *, void **) = nullptr;
+    void (*close)(void **) = nullptr;
+    int (*connect)(void *, void **) = nullptr;
+    void (*disconnect)(void **) = nullptr;
+    int (*query)(void *, const char *, DuckResult *) = nullptr;
+    const char *(*resultError)(DuckResult *) = nullptr;
+    void (*destroyResult)(DuckResult *) = nullptr;
+    quint64 (*columnCount)(DuckResult *) = nullptr;
+    void *(*fetchChunk)(DuckResult) = nullptr;
+    quint64 (*chunkSize)(void *) = nullptr;
+    void *(*chunkVector)(void *, quint64) = nullptr;
+    void *(*vectorData)(void *) = nullptr;
+    quint64 *(*vectorValidity)(void *) = nullptr;
+    void (*destroyChunk)(void **) = nullptr;
+    bool loaded = false;
+
+    DuckDb()
+    {
+        QLibrary lib(qEnvironmentVariable("FUIN_DUCKDB_LIBRARY", u"duckdb"_s));
+        const auto get = [&lib](auto &fn, const char *name) {
+            fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(lib.resolve(name));
+            return fn != nullptr;
+        };
+        loaded = lib.load() && get(open, "duckdb_open") && get(close, "duckdb_close") && get(connect, "duckdb_connect")
+            && get(disconnect, "duckdb_disconnect") && get(query, "duckdb_query") && get(resultError, "duckdb_result_error")
+            && get(destroyResult, "duckdb_destroy_result") && get(columnCount, "duckdb_column_count") && get(fetchChunk, "duckdb_fetch_chunk")
+            && get(chunkSize, "duckdb_data_chunk_get_size") && get(chunkVector, "duckdb_data_chunk_get_vector")
+            && get(vectorData, "duckdb_vector_get_data") && get(vectorValidity, "duckdb_vector_get_validity")
+            && get(destroyChunk, "duckdb_destroy_data_chunk");
+    }
+};
+
+}
+
+QVariantMap Inspector::parquetRows(const QString &path, const Options &opts)
+{
+    static const DuckDb db;
+    if (!db.loaded)
+        return {{u"rowsNote"_s,
+                 QCoreApplication::translate("Inspector", "Install DuckDB (libduckdb) to see the first rows. The schema and statistics come from the Parquet footer.")}};
+
+    // read_parquet takes a glob pattern: its wildcards are bracketed to match themselves.
+    QString literal;
+    for (const QChar c : path)
+        literal += c == u'\'' ? u"''"_s : QStringView(u"*?[]").contains(c) ? u'[' + QString(c) + u']' : QString(c);
+    const QByteArray sql = "SET threads = 1; SET autoinstall_known_extensions = false; SELECT COLUMNS(*)::VARCHAR FROM read_parquet('"
+        + literal.toUtf8() + "') LIMIT " + QByteArray::number(qMax(0, opts.maxRows));
+
+    void *database = nullptr, *con = nullptr;
+    DuckResult res{};
+    bool queried = false;
+    QString err;
+    QVariantList rows;
+    if (db.open(nullptr, &database) != 0 || db.connect(database, &con) != 0) {
+        err = QCoreApplication::translate("Inspector", "DuckDB could not start.");
+    } else {
+        queried = true;
+        if (db.query(con, sql.constData(), &res) != 0) {
+            err = QString::fromUtf8(db.resultError(&res));
+        } else {
+            const quint64 ncols = qMin(db.columnCount(&res), quint64(qMax(0, opts.maxColumns)));
+            QList<const DuckString *> data(ncols);
+            QList<const quint64 *> valid(ncols);
+            while (rows.size() < opts.maxRows) {
+                void *chunk = db.fetchChunk(res);
+                if (!chunk)
+                    break;
+                for (quint64 c = 0; c < ncols; ++c) {
+                    void *v = db.chunkVector(chunk, c);
+                    data[c] = static_cast<const DuckString *>(db.vectorData(v));
+                    valid[c] = db.vectorValidity(v);
+                }
+                for (quint64 r = 0, n = db.chunkSize(chunk); r < n && rows.size() < opts.maxRows; ++r) {
+                    QVariantList row;
+                    for (quint64 c = 0; c < ncols; ++c) {
+                        if (valid[c] && !(valid[c][r / 64] >> (r % 64) & 1)) {
+                            row << QVariant();
+                            continue;
+                        }
+                        const DuckString &s = data[c][r];
+                        const quint32 len = s.inlined.length;
+                        row << QString::fromUtf8(len <= 12 ? s.inlined.inlined : s.pointer.ptr, qMin<quint32>(len, 1200)).left(300);
+                    }
+                    rows << QVariant(row);
+                }
+                db.destroyChunk(&chunk);
+            }
+        }
+    }
+    if (queried)
+        db.destroyResult(&res);
+    if (con)
+        db.disconnect(&con);
+    if (database)
+        db.close(&database);
+    if (!err.isEmpty())
+        return {{u"rowsNote"_s, QCoreApplication::translate("Inspector", "DuckDB could not read the rows: %1").arg(err)}};
+    return {{u"rows"_s, rows}};
 }

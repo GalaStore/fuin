@@ -163,6 +163,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the compression field lists every codec in the file. Files are treated as untrusted: every read is bounds-checked
   and sizes, counts and nesting are capped, so a damaged footer shows an error. Fūin builds and runs without Arrow
   ([#28](https://github.com/GalaStore/fuin/issues/28)).
+- The first rows of a Parquet file come from DuckDB's C API, loaded at run time (`libduckdb`, or the library named by
+  `FUIN_DUCKDB_LIBRARY`) only when the *Data* tab is opened, or when an MCP `fuin_inspect` call or a context pack
+  asks for sample rows. Without DuckDB the schema and statistics still show, with a note on how to get the rows.
+  Fūin does not link DuckDB; *Open in DuckDB* still uses the `duckdb` command, and CSV and JSON previews keep their
+  own parsers ([#28](https://github.com/GalaStore/fuin/issues/28)).
 
 ### Removed
 

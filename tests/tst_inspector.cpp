@@ -202,7 +202,16 @@ class TestInspector : public QObject
     }
 
 private Q_SLOTS:
-    void initTestCase() { QVERIFY(m_dir.isValid()); }
+    void initTestCase()
+    {
+        QVERIFY(m_dir.isValid());
+        // DuckDB, loaded for Parquet rows, looks for extensions under HOME.
+        for (const char *var : {"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"}) {
+            const QString dir = m_dir.filePath(QString::fromLatin1(var));
+            QVERIFY(QDir().mkpath(dir));
+            qputenv(var, QFile::encodeName(dir));
+        }
+    }
 
     void csvSniffsDelimiter_data();
     void csvSniffsDelimiter();
@@ -233,6 +242,7 @@ private Q_SLOTS:
     void parquetMalformedFooter();
     void parquetTruncatedFooter();
     void parquetMutatedFooter();
+    void parquetRows();
 };
 
 void TestInspector::csvSniffsDelimiter_data()
@@ -723,6 +733,47 @@ void TestInspector::parquetMutatedFooter()
         tables += kind == "table"_L1;
     }
     QVERIFY(tables > 0);
+}
+
+// Needs DuckDB; tst_inspector_noduckdb runs it with FUIN_DUCKDB_LIBRARY pointing nowhere for the note instead.
+void TestInspector::parquetRows()
+{
+    // A literal glob in the name must not read the decoy that the pattern would match.
+    const QString path = write(u"it's a[1]*.parquet"_s, fixture(u"pyarrow.parquet"_s));
+    write(u"it's a1x.parquet"_s, fixture(u"duckdb.parquet"_s));
+
+    Inspector::Options lazy;
+    lazy.parquetRows = false;
+    const QVariantMap footerOnly = Inspector::inspect(path, lazy);
+    QVERIFY(!footerOnly.contains(u"rows"_s) && !footerOnly.contains(u"rowsNote"_s));
+
+    const QVariantMap t = Inspector::inspect(path);
+    QCOMPARE(t.value(u"kind"_s).toString(), u"table"_s);
+    if (t.contains(u"rowsNote"_s)) {
+        QVERIFY(!t.contains(u"rows"_s));
+        QVERIFY(t.value(u"rowsNote"_s).toString().startsWith(u"Install DuckDB"_s));
+        if (!qEnvironmentVariableIsSet("FUIN_DUCKDB_LIBRARY"))
+            QSKIP("DuckDB (libduckdb) is not installed");
+        return;
+    }
+    QCOMPARE(t.value(u"rows"_s).toList().size(), 5);
+    QCOMPARE(row(t, 0).value(0).toString(), u"3"_s);
+    QCOMPARE(row(t, 0).value(1).toString(), u"b"_s);
+    QCOMPARE(row(t, 0).value(5).toString(), u"[1, 2]"_s);
+    QVERIFY(row(t, 1).value(0).isNull());
+    QCOMPARE(row(t, 1).value(2).toString(), u"18446744073709551615"_s);
+    QVERIFY(row(t, 2).value(3).isNull());
+
+    Inspector::Options small;
+    small.maxRows = 2;
+    small.maxColumns = 3;
+    const QVariantMap s = Inspector::parquetRows(path, small);
+    QCOMPARE(s.value(u"rows"_s).toList().size(), 2);
+    QCOMPARE(row(s, 1).size(), 3);
+
+    const QVariantMap bad = Inspector::parquetRows(write(u"bad.parquet"_s, "PAR1 not really PAR1"), {});
+    QVERIFY(!bad.contains(u"rows"_s));
+    QVERIFY(bad.value(u"rowsNote"_s).toString().startsWith(u"DuckDB could not read the rows: "_s));
 }
 
 QTEST_GUILESS_MAIN(TestInspector)

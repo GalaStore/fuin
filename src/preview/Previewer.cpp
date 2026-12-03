@@ -21,6 +21,13 @@ QVariantMap failure(const QString &msg)
     return {{QStringLiteral("kind"), QStringLiteral("error")}, {QStringLiteral("msg"), msg}};
 }
 
+Inspector::Options previewOptions()
+{
+    Inspector::Options o;
+    o.parquetRows = false;
+    return o;
+}
+
 // A remote file is inspected from a local copy, kept until the app quits as localUrl; a folder is only counted.
 QVariantMap inspectRemote(const QUrl &url)
 {
@@ -61,7 +68,7 @@ QVariantMap inspectRemote(const QUrl &url)
         }
         QFile::rename(part, copy);
     }
-    QVariantMap r = Inspector::inspect(copy);
+    QVariantMap r = Inspector::inspect(copy, previewOptions());
     r.insert(QStringLiteral("localUrl"), QUrl::fromLocalFile(copy).toString());
     return r;
 }
@@ -84,7 +91,7 @@ void Previewer::setSource(const QString &s)
 
 void Previewer::reload()
 {
-    const quint64 gen = ++m_generation;
+    ++m_generation;
     m_result.clear();
     Q_EMIT resultChanged();
     QString path = m_source;
@@ -99,19 +106,38 @@ void Previewer::reload()
         }
         return;
     }
+    run(QtConcurrent::run([path, u, remote] { return remote ? inspectRemote(u) : Inspector::inspect(path, previewOptions()); }), false);
+}
+
+void Previewer::loadRows()
+{
+    if (m_busy || m_result.value(QStringLiteral("format")).toString() != QLatin1String("parquet") || m_result.contains(QStringLiteral("rows"))
+        || m_result.contains(QStringLiteral("rowsNote")))
+        return;
+    QString path = m_source;
+    if (const QUrl u(m_result.value(QStringLiteral("localUrl"), m_source).toString()); u.isLocalFile())
+        path = u.toLocalFile();
+    run(QtConcurrent::run([path] { return Inspector::parquetRows(path, {}); }), true);
+}
+
+void Previewer::run(const QFuture<QVariantMap> &future, bool merge)
+{
     m_busy = true;
     Q_EMIT busyChanged();
     auto *w = new QFutureWatcher<QVariantMap>(this);
-    connect(w, &QFutureWatcher<QVariantMap>::finished, this, [this, w, gen] {
+    connect(w, &QFutureWatcher<QVariantMap>::finished, this, [this, w, merge, gen = m_generation] {
         w->deleteLater();
         if (gen != m_generation)
             return;
-        m_result = w->result();
+        if (merge)
+            m_result.insert(w->result());
+        else
+            m_result = w->result();
         m_busy = false;
         Q_EMIT resultChanged();
         Q_EMIT busyChanged();
     });
-    w->setFuture(QtConcurrent::run([path, u, remote] { return remote ? inspectRemote(u) : Inspector::inspect(path); }));
+    w->setFuture(future);
 }
 
 QString Previewer::duckdbSql(const QString &path) const

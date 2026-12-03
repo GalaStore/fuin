@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja extra-cmake-modules \
-            qt6-base qt6-declarative qt6-svg qt6-tools xdg-desktop-portal libssh openssh \
+            qt6-base qt6-declarative qt6-svg qt6-tools xdg-desktop-portal libssh openssh duckdb \
             $([ "${{ matrix.kio }}" = ON ] && echo kio kcoreaddons syntax-highlighting)
       - uses: actions/checkout@v7
       - name: Configure

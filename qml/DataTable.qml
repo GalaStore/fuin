@@ -11,6 +11,10 @@ Item {
   readonly property var rows: info.rows || []
   property bool showSchema: true
   readonly property real cw: 128
+  // Parquet rows come on demand: reading them loads DuckDB.
+  readonly property bool wantsRows: !showSchema && info.format === "parquet" && info.rows === undefined && info.rowsNote === undefined
+  signal rowsWanted()
+  onWantsRowsChanged: if (wantsRows) rowsWanted()
 
   Column {
     id: head
@@ -41,6 +45,7 @@ Item {
       onPicked: v => root.showSchema = v
     }
     Txt { visible: !!root.info.warning; text: root.info.warning || ""; color: Theme.error; font.pointSize: 9; width: parent.width; wrapMode: Text.Wrap }
+    Txt { visible: !root.showSchema && !!root.info.rowsNote; text: root.info.rowsNote || ""; dim: true; font.pointSize: 9; width: parent.width; wrapMode: Text.Wrap }
   }
 
   // schema: one rounded row per column
