@@ -190,14 +190,14 @@
         <translation>Guardar archivo</translation>
     </message>
     <message>
-        <location line="+99"/>
-        <location line="+246"/>
+        <location line="+95"/>
+        <location line="+247"/>
         <location line="+177"/>
         <source>New folder</source>
         <translation>Nueva carpeta</translation>
     </message>
     <message>
-        <location line="-423"/>
+        <location line="-424"/>
         <source>new.txt</source>
         <translation>nuevo.txt</translation>
     </message>
@@ -218,12 +218,12 @@
     </message>
     <message>
         <location line="+4"/>
-        <location line="+410"/>
+        <location line="+411"/>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
     <message>
-        <location line="-345"/>
+        <location line="-346"/>
         <source>New tab (Ctrl+T)</source>
         <translation>Pestaña nueva (Ctrl+T)</translation>
     </message>
@@ -289,12 +289,12 @@
     </message>
     <message>
         <location line="+24"/>
-        <location line="+271"/>
+        <location line="+272"/>
         <source>Preview</source>
         <translation>Vista previa</translation>
     </message>
     <message>
-        <location line="-271"/>
+        <location line="-272"/>
         <source>AI</source>
         <translation>IA</translation>
     </message>
@@ -315,12 +315,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+155"/>
+        <location line="+156"/>
         <source>%1 items</source>
         <translation>%1 elementos</translation>
     </message>
     <message>
-        <location line="-154"/>
+        <location line="-155"/>
         <source>%1 selected</source>
         <translation>%1 seleccionados</translation>
     </message>
@@ -353,7 +353,7 @@
         <location line="+1"/>
         <location line="+34"/>
         <location line="+12"/>
-        <location line="+19"/>
+        <location line="+20"/>
         <location line="+25"/>
         <location line="+26"/>
         <location line="+78"/>
@@ -362,13 +362,13 @@
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location line="-205"/>
-        <location line="+144"/>
+        <location line="-206"/>
+        <location line="+145"/>
         <source>%1 changes</source>
         <translation>%1 cambios</translation>
     </message>
     <message>
-        <location line="-144"/>
+        <location line="-145"/>
         <source>clean</source>
         <translation>limpio</translation>
     </message>
@@ -394,12 +394,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+219"/>
+        <location line="+220"/>
         <source>Copy path</source>
         <translation>Copiar ruta</translation>
     </message>
     <message>
-        <location line="-217"/>
+        <location line="-218"/>
         <source>Undo: %1</source>
         <translation>Deshacer: %1</translation>
     </message>
@@ -410,12 +410,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+208"/>
+        <location line="+209"/>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
     <message>
-        <location line="-207"/>
+        <location line="-208"/>
         <source>Settings…</source>
         <translation>Ajustes…</translation>
     </message>
@@ -460,7 +460,7 @@
         <translation>Vaciar</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <location line="+11"/>
         <location line="+164"/>
         <source>Rename</source>
@@ -472,12 +472,7 @@
         <translation>Nuevo archivo</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>The name cannot contain «/»</source>
-        <translation>El nombre no puede contener «/»</translation>
-    </message>
-    <message>
-        <location line="+3"/>
+        <location line="+11"/>
         <source>Create</source>
         <translation>Crear</translation>
     </message>
@@ -1174,7 +1169,7 @@ Ajustes: %2</translation>
 <context>
     <name>FileOps</name>
     <message>
-        <location filename="../src/fs/FileOps.cpp" line="+55"/>
+        <location filename="../src/fs/FileOps.cpp" line="+56"/>
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
@@ -1241,12 +1236,12 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+102"/>
+        <location line="+112"/>
         <source>%1 items copied</source>
         <translation>%1 elementos copiados</translation>
     </message>
     <message>
-        <location line="-94"/>
+        <location line="-104"/>
         <source>Moving</source>
         <translation>Moviendo</translation>
     </message>
@@ -1346,7 +1341,7 @@ Ajustes: %2</translation>
         <translation>Renombrado</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+28"/>
         <source>Cut</source>
         <translation>Cortado</translation>
     </message>
@@ -1405,31 +1400,31 @@ Ajustes: %2</translation>
 <context>
     <name>FolderModel</name>
     <message>
-        <location filename="../src/fs/FolderModel.cpp" line="+266"/>
-        <location line="+37"/>
+        <location filename="../src/fs/FolderModel.cpp" line="+268"/>
+        <location line="+41"/>
         <source>Trash</source>
         <translation>Papelera</translation>
     </message>
     <message>
-        <location line="-35"/>
-        <location line="+36"/>
+        <location line="-39"/>
+        <location line="+40"/>
         <source>Network</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location line="-34"/>
-        <location line="+35"/>
+        <location line="-38"/>
+        <location line="+39"/>
         <source>Recent</source>
         <translation>Recientes</translation>
     </message>
     <message>
-        <location line="-31"/>
-        <location line="+50"/>
+        <location line="-35"/>
+        <location line="+56"/>
         <source>Home</source>
         <translation>Inicio</translation>
     </message>
     <message>
-        <location line="-48"/>
+        <location line="-54"/>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -2065,7 +2060,7 @@ Ajustes: %2</translation>
 <context>
     <name>Launcher</name>
     <message>
-        <location filename="../src/platform/linux/DefaultApps.cpp" line="+406"/>
+        <location filename="../src/platform/linux/DefaultApps.cpp" line="+408"/>
         <source>Could not start %1: %2</source>
         <translation>No se pudo iniciar %1: %2</translation>
     </message>
@@ -2152,6 +2147,39 @@ Ajustes: %2</translation>
         <location line="+12"/>
         <source>Path or URL (%1 …)</source>
         <translation>Ruta o URL (%1 …)</translation>
+    </message>
+</context>
+<context>
+    <name>Paths</name>
+    <message>
+        <location filename="../src/platform/Paths.cpp" line="+75"/>
+        <source>The name cannot be empty</source>
+        <translation>El nombre no puede estar vacío</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>«%1» is not a valid name</source>
+        <translation>«%1» no es un nombre válido</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The name cannot contain «%1»</source>
+        <translation>El nombre no puede contener «%1»</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The name cannot contain control characters</source>
+        <translation>El nombre no puede contener caracteres de control</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>On Windows a name cannot end with a dot or a space</source>
+        <translation>En Windows un nombre no puede terminar en punto ni en espacio</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>«%1» is a reserved name on Windows</source>
+        <translation>«%1» es un nombre reservado en Windows</translation>
     </message>
 </context>
 <context>

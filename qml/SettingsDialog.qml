@@ -66,7 +66,7 @@ Popup {
       anchors.left: rail.left; anchors.bottom: parent.bottom
       width: rail.width - 8
       spacing: 6
-      Txt { width: parent.width; dim: true; font.pointSize: 8.5; elide: Text.ElideMiddle; text: Config.configFile }
+      Txt { width: parent.width; dim: true; font.pointSize: 8.5; elide: Text.ElideMiddle; text: AppInfo.prettyPath(Config.configFile) }
       Btn { kind: "outline"; compact: true; icon: "edit_document"; text: qsTr("Open %1").arg(Config.configFile.split("/").pop())
             onClicked: { FileOps.openInEditor(Config.configFile); root.close() } }
     }

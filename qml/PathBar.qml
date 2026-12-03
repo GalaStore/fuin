@@ -86,24 +86,6 @@ Rectangle {
     onAccepted: { root.pane.navigate(text.trim()); root.editing = false }
     Keys.onEscapePressed: { root.editing = false; root.pane.focusView() }
     onActiveFocusChanged: if (!activeFocus) root.editing = false
-    Keys.onTabPressed: e => { const c = completer.complete(text); if (c) text = c; e.accepted = true }
-  }
-  QtObject {
-    id: completer
-    function complete(t) {
-      // local completion of the last path component
-      const home = AppInfo.homePath
-      const full = t.startsWith("~") ? home + t.slice(1) : t
-      const slash = full.lastIndexOf("/")
-      if (slash < 0) return ""
-      const dir = full.slice(0, slash) || "/"
-      const prefix = full.slice(slash + 1)
-      const names = AppInfo.childDirs(dir, prefix)
-      if (!names.length) return ""
-      let common = names[0]
-      for (const n of names) { let i = 0; while (i < common.length && common[i] === n[i]) i++; common = common.slice(0, i) }
-      const out = (dir === "/" ? "" : dir) + "/" + common + (names.length === 1 ? "/" : "")
-      return out.startsWith(home) ? "~" + out.slice(home.length) : out
-    }
+    Keys.onTabPressed: e => { const c = AppInfo.completePath(text); if (c) text = c; e.accepted = true }
   }
 }

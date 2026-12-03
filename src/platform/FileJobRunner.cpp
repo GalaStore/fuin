@@ -4,11 +4,13 @@
 #include "FileJobRunner.h"
 #include "DirLister.h"
 #include "FileJobsBackend.h"
+#include "Paths.h"
 #include "RemoteFs.h"
 #include "Trash.h"
 #include "TrashBackend.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QMimeDatabase>
@@ -33,7 +35,7 @@ namespace {
 fs::path toPath(const QString &path)
 {
 #ifdef Q_OS_WIN
-    return fs::path(path.toStdWString());
+    return fs::path(paths::toLongPath(path).toStdWString());
 #else
     return fs::path(QFile::encodeName(path).toStdString());
 #endif
@@ -47,7 +49,7 @@ fs::path toPath(const QUrl &url)
 QString toQString(const fs::path &p)
 {
 #ifdef Q_OS_WIN
-    return QString::fromStdWString(p.native());
+    return paths::fromLongPath(QString::fromStdWString(p.native()));
 #else
     return QFile::decodeName(p.c_str());
 #endif
@@ -93,7 +95,7 @@ struct Loc {
         return p;
     }
     QUrl url() const { return fs ? fs->url(remote()) : toUrl(path); }
-    QString display() const { return fs ? url().toDisplayString() : toQString(path); }
+    QString display() const { return fs ? url().toDisplayString() : QDir::toNativeSeparators(toQString(path)); }
     bool sameFs(const Loc &o) const { return fs == o.fs; }
 };
 

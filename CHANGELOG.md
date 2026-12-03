@@ -86,6 +86,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   spends at most 2 ms a frame on thumbnails, the last screen is ready 16 ms after the fling stops (240 ms on two
   cores, where making all 5 000 takes 13 s), and all 5 000 come from the disk cache in 220 ms. The Windows and macOS
   sources are written but not compiled yet ([#26](https://github.com/GalaStore/fuin/issues/26)).
+- Windows paths and file names: `C:\`, other drives and `\\server\share` are roots in the breadcrumbs, *Up*, tab
+  titles and the path bar (typing `D:` opens the drive's root), and paths in the UI use the OS's separators. The native
+  lister, watcher and file engine use `\\?\` paths on Windows, so folders past 260 characters work, and the
+  executable is long path aware. Names are checked with the rules of the running OS before creating or renaming: on
+  Windows also `\ : * ? " < > |`, control characters, a trailing dot or space and reserved names (`CON`, `PRN`, `AUX`,
+  `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension). The rules live in `src/platform/Paths.cpp` as pure
+  string logic, and `tst_paths` checks the POSIX and the Windows rules on every OS. The Windows parts are written but
+  not compiled yet ([#27](https://github.com/GalaStore/fuin/issues/27)).
 
 ### Changed
 

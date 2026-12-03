@@ -2,6 +2,7 @@
 #include "FolderModel.h"
 #include "../ai/SecretGuard.h"
 #include "../app/Config.h"
+#include "../platform/Paths.h"
 #include "../platform/Recents.h"
 #include "FileKind.h"
 
@@ -255,8 +256,8 @@ QString FolderModel::displayPath() const
         if (p == home)
             return QStringLiteral("~");
         if (p.startsWith(home + QLatin1Char('/')))
-            return QLatin1Char('~') + p.mid(home.size());
-        return p;
+            return QDir::toNativeSeparators(QLatin1Char('~') + p.mid(home.size()));
+        return QDir::toNativeSeparators(p);
     }
     return m_url.toDisplayString();
 }
@@ -275,6 +276,8 @@ QString FolderModel::title() const
             return tr("Home");
         if (p == QLatin1String("/"))
             return tr("System");
+        if (platform::paths::isRoot(p))
+            return QDir::toNativeSeparators(p);
     }
     const QString name = m_url.fileName();
     return name.isEmpty() ? m_url.toDisplayString() : name;
@@ -282,6 +285,8 @@ QString FolderModel::title() const
 
 bool FolderModel::canUp() const
 {
+    if (m_url.isLocalFile())
+        return !platform::paths::isRoot(m_url.toLocalFile());
     return m_url.isValid() && m_url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != m_url && m_url.path() != QLatin1String("/")
         && !m_url.path().isEmpty();
 }
@@ -318,20 +323,13 @@ QVariantList FolderModel::crumbs() const
         }
         return out;
     }
-    const QString p = m_url.toLocalFile();
     const QString home = QDir::homePath();
-    QString acc, rest;
-    if (p == home || p.startsWith(home + QLatin1Char('/'))) {
-        add(tr("Home"), QUrl::fromLocalFile(home), QStringLiteral("home"));
-        acc = home;
-        rest = p.mid(home.size());
-    } else {
-        add(QStringLiteral("/"), QUrl::fromLocalFile(QStringLiteral("/")), QStringLiteral("hard_drive"));
-        rest = p;
-    }
-    for (const QString &part : rest.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
-        acc += QLatin1Char('/') + part;
-        add(part, QUrl::fromLocalFile(acc), QString());
+    for (const platform::paths::Crumb &c : platform::paths::crumbs(m_url.toLocalFile(), home)) {
+        const bool atHome = out.isEmpty() && c.path == home;
+        QString icon;
+        if (out.isEmpty())
+            icon = atHome ? QStringLiteral("home") : c.path.startsWith(QLatin1String("//")) ? QStringLiteral("lan") : QStringLiteral("hard_drive");
+        add(atHome ? tr("Home") : c.label, QUrl::fromLocalFile(c.path), icon);
     }
     return out;
 }
@@ -341,7 +339,9 @@ void FolderModel::navigate(const QString &input)
     QString s = input.trimmed();
     if (s.isEmpty())
         return;
-    s = Config::expand(s);
+    s = Config::expand(QDir::fromNativeSeparators(s));
+    if (platform::paths::isRoot(s)) // "C:" alone is drive C's current folder, its root is meant
+        s = platform::paths::root(s);
     QUrl u = QUrl::fromUserInput(s, QDir::homePath(), QUrl::AssumeLocalFile);
     if (!u.isValid())
         return;
@@ -354,8 +354,9 @@ void FolderModel::navigate(const QString &input)
             return;
         }
         u = QUrl::fromLocalFile(lp);
+    } else {
+        u = u.adjusted(QUrl::StripTrailingSlash);
     }
-    u = u.adjusted(QUrl::StripTrailingSlash);
     if (u.path().isEmpty())
         u.setPath(QStringLiteral("/"));
     if (u == m_url && !searching())

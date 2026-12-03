@@ -5,6 +5,7 @@
 #include "../platform/Clipboard.h"
 #include "../platform/DefaultApps.h"
 #include "../platform/Launcher.h"
+#include "../platform/Paths.h"
 #include "../platform/Recents.h"
 #include "../platform/Terminal.h"
 #include "../platform/Trash.h"
@@ -239,7 +240,7 @@ void FileOps::emptyTrash()
 void FileOps::mkdir(const QString &dirUrl, const QString &name)
 {
     const QString n = name.trimmed();
-    if (n.isEmpty() || n.contains(QLatin1Char('/')))
+    if (!checkName(n))
         return;
     QUrl u = toUrl(dirUrl);
     u.setPath(u.path() + (u.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + n);
@@ -254,7 +255,7 @@ void FileOps::mkdir(const QString &dirUrl, const QString &name)
 void FileOps::newFile(const QString &dirUrl, const QString &name)
 {
     const QString n = name.trimmed();
-    if (n.isEmpty() || n.contains(QLatin1Char('/')))
+    if (!checkName(n))
         return;
     QUrl u = toUrl(dirUrl);
     u.setPath(u.path() + (u.path().endsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/")) + n);
@@ -270,7 +271,7 @@ void FileOps::rename(const QString &url, const QString &newName)
 {
     const QString n = newName.trimmed();
     const QUrl src = toUrl(url);
-    if (n.isEmpty() || n.contains(QLatin1Char('/')) || n == src.fileName())
+    if (n == src.fileName() || !checkName(n))
         return;
     QUrl dst = src.adjusted(QUrl::RemoveFilename);
     dst.setPath(dst.path() + n);
@@ -280,6 +281,16 @@ void FileOps::rename(const QString &url, const QString &newName)
             Q_EMIT created(dst.toString());
     });
     track(job, tr("Renaming"), tr("Renamed"), true);
+}
+
+QString FileOps::nameError(const QString &name) const { return platform::paths::nameError(name.trimmed()); }
+
+bool FileOps::checkName(const QString &name)
+{
+    const QString error = platform::paths::nameError(name);
+    if (!error.isEmpty())
+        Q_EMIT notify(error, QStringLiteral("error"), false);
+    return error.isEmpty();
 }
 
 // ---------------------------------------------------------------- clipboard & dnd

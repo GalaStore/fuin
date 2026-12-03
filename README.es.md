@@ -14,7 +14,7 @@ aquí, tus ficheros.
 ## Funciones
 
 - **Gestión de archivos con KIO**: pestañas, vista dividida (F3) con copiar/mover al otro panel (F5/F6),
-  cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado, cualquier URL de KIO
+  cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado (en Windows, `C:\`, otras unidades y `\\servidor\recurso` son raíces en la barra y en *Subir*; los nombres prohibidos se rechazan con un mensaje claro; las rutas largas usan la forma `\\?\`, escrita pero aún no compilada), cualquier URL de KIO
   (`sftp://` a través de libssh en cualquier compilación, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (UDisks2 en Linux), miniaturas nativas (caché de freedesktop.org, prioridad a lo visible; vídeo y PDF con `ffmpegthumbnailer` y `evince` o `papers`),
   copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; `sftp://` va por libssh; las demás URL remotas siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).

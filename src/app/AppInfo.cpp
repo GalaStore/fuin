@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "AppInfo.h"
+#include "../platform/DirLister.h"
 
 #include <QImage>
 #include <QQuickWindow>
@@ -51,8 +52,8 @@ QString AppInfo::prettyPath(const QString &urlOrPath) const
     if (p == home)
         return QStringLiteral("~");
     if (p.startsWith(home + QLatin1Char('/')))
-        return QLatin1Char('~') + p.mid(home.size());
-    return p;
+        return QDir::toNativeSeparators(QLatin1Char('~') + p.mid(home.size()));
+    return QDir::toNativeSeparators(p);
 }
 
 QString AppInfo::toLocal(const QString &url) const
@@ -69,14 +70,35 @@ QString AppInfo::toUrl(const QString &path) const
     return QUrl::fromLocalFile(path).toString();
 }
 
-QStringList AppInfo::childDirs(const QString &dir, const QString &prefix) const
+QString AppInfo::parentUrl(const QString &url) const { return platform::DirLister::upUrl(QUrl(url)).toString(); }
+
+QString AppInfo::completePath(const QString &text) const
 {
-    QStringList out;
+    QString full = QDir::fromNativeSeparators(text);
+    if (full.startsWith(QLatin1Char('~')))
+        full.replace(0, 1, homePath());
+    const qsizetype slash = full.lastIndexOf(QLatin1Char('/'));
+    if (slash < 0)
+        return {};
+    const QString dir = full.left(slash + 1), prefix = full.mid(slash + 1);
     const QStringList names = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot | (prefix.startsWith(QLatin1Char('.')) ? QDir::Hidden : QDir::Filters()), QDir::Name);
-    for (const QString &n : names)
-        if (n.startsWith(prefix))
-            out << n;
-    return out;
+    QString common;
+    int matches = 0;
+    for (const QString &n : names) {
+        if (!n.startsWith(prefix))
+            continue;
+        if (matches++ == 0) {
+            common = n;
+            continue;
+        }
+        qsizetype i = 0;
+        while (i < common.size() && i < n.size() && common[i] == n[i])
+            ++i;
+        common.truncate(i);
+    }
+    if (!matches)
+        return {};
+    return prettyPath(dir + common + (matches == 1 ? QStringLiteral("/") : QString()));
 }
 
 bool AppInfo::grabWindow(QObject *window, const QString &path) const
