@@ -147,6 +147,12 @@ add_test(NAME tst_inspector COMMAND tst_inspector)
 add_test(NAME tst_inspector_noduckdb COMMAND tst_inspector parquetRows)
 set_tests_properties(tst_inspector_noduckdb PROPERTIES ENVIRONMENT "FUIN_DUCKDB_LIBRARY=${CMAKE_CURRENT_BINARY_DIR}/missing/libduckdb")
 
+if(FUIN_BUILD_FUZZERS)
+    add_executable(fuzz_parquet fuzz_parquet.cpp)
+    target_link_libraries(fuzz_parquet PRIVATE fuin_inspector)
+    target_link_options(fuzz_parquet PRIVATE -fsanitize=fuzzer)
+endif()
+
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
 set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
 

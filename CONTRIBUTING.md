@@ -26,7 +26,14 @@ of the real footers and 20 000 seeded random mutations of them, which must all g
 crash. Its first rows come from DuckDB (`pacman -S duckdb`), which Fūin loads at run time and never links: the test checks
 them when `libduckdb` is installed and is skipped otherwise, and `tst_inspector_noduckdb` runs it with
 `FUIN_DUCKDB_LIBRARY` pointing at a missing library to check the note shown without DuckDB. Set
-`FUIN_DUCKDB_LIBRARY` to a full path to use a `libduckdb` outside the library search path. `tst_secretguard` has a positive and a negative case for every secret file name and token
+`FUIN_DUCKDB_LIBRARY` to a full path to use a `libduckdb` outside the library search path. For longer fuzzing, `-DFUIN_BUILD_FUZZERS=ON`
+builds the libFuzzer target `fuzz_parquet`, whose input is a footer:
+
+```sh
+cmake -S . -B /tmp/fuzz -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DFUIN_WITH_KIO=OFF -DFUIN_BUILD_TESTS=ON -DFUIN_BUILD_FUZZERS=ON \
+  -DCMAKE_CXX_FLAGS='-fsanitize=fuzzer-no-link,address,undefined' -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+cmake --build /tmp/fuzz --target fuzz_parquet && /tmp/fuzz/tests/fuzz_parquet -max_total_time=300 -max_len=8192
+``` `tst_secretguard` has a positive and a negative case for every secret file name and token
 pattern; token-shaped strings are built at run time so no literal looks like a real key. `tst_config` covers the
 `fuin.conf` accessors behind *Ajustes* (automatic values, empty lists, restoring defaults, change signals) against a
 throwaway config under `~/.qttest`. `tst_icons` checks the bundled icon font against the icons used in the QML. `tst_dragdrop` checks that a file drag reaches a drop area inside its own pane. `tst_terminal` checks the terminal launch arguments of `src/platform/Terminal.cpp`, and `tst_foldermodel` also
