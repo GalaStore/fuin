@@ -20,7 +20,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 - Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. KIO builds also list, restore and empty `trash:/` through KIO, and still serve other remote protocols. **Undo** (Ctrl+Z) uses Fūin's own history.
 - Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…* (Linux runs the application's `.desktop` `Exec` line itself; Windows and macOS use the shell / LaunchServices).
 - Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works. Remote SFTP folders are not watched.
-- Type-to-filter, recursive search with `fd` (falls back to a built-in walker), hidden files toggle (Ctrl+H).
+- Type-to-filter, recursive search in process (no `fd` or `rg`): names as a substring, or as a glob when the query contains `*` or `?`; hidden entries, `.git` and ignore-file rules are honoured; results stream in and a newer query cancels the running one. MCP `fuin_search` uses the same engine and also offers fuzzy names and content search (literal or regex, skipping binary files). Hidden files toggle (Ctrl+H).
 - Git awareness: branch + dirty count badges on repositories, repo chip in the path bar.
 - Context-menu actions: terminal here (kitty, foot, alacritty, wezterm, konsole, gnome-terminal), open in your editor
   (Cursor, VS Code, Zed, Kate…), copy path.
@@ -58,7 +58,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
 # optional but recommended
-sudo pacman -S --needed fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats
+sudo pacman -S --needed git duckdb ffmpegthumbnailer evince kimageformats
 ```
 
 Then either build the package (`cd packaging && makepkg -si`, which builds the latest release) or build from source:
@@ -210,11 +210,11 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, KFileItem,
-all behind the platform layer; local folders are listed, watched, copied and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs; Parquet footers are read in house, with optional DuckDB at run time for the first rows), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+all behind the platform layer; local folders are listed, watched, copied, searched and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs; Parquet footers are read in house, with optional DuckDB at run time for the first rows), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
-src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
+src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails, Search (in-process name and content search)
 src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; Paths (POSIX and Windows roots, breadcrumbs and name rules); native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps, thumbnails and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON, in-house Parquet footer, optional DuckDB rows, safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer

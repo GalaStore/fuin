@@ -17,7 +17,7 @@ aquí, tus ficheros.
   cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado (en Windows, `C:\`, otras unidades y `\\servidor\recurso` son raíces en la barra y en *Subir*; los nombres prohibidos se rechazan con un mensaje claro; las rutas largas usan la forma `\\?\`, escrita pero aún no compilada), cualquier URL de KIO
   (`sftp://` a través de libssh en cualquier compilación, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (UDisks2 en Linux), miniaturas nativas (caché de freedesktop.org, prioridad a lo visible; vídeo y PDF con `ffmpegthumbnailer` y `evince` o `papers`),
   copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; `sftp://` va por libssh; las demás URL remotas siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
-  filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
+  filtro al escribir, búsqueda recursiva propia (sin `fd` ni `rg`: subcadena o glob; el MCP también permite coincidencia difusa y búsqueda en el contenido), insignias de git (rama y cambios).
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
   *Recientes* es un historial propio (`recent.json` junto a `fuin.conf`, como máximo 200 rutas locales), combinado con los documentos recientes del sistema; *Ajustes → Lugares* puede desactivarlo o vaciarlo.
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
@@ -39,7 +39,7 @@ aquí, tus ficheros.
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
-sudo pacman -S --needed fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats  # opcional
+sudo pacman -S --needed git duckdb ffmpegthumbnailer evince kimageformats  # opcional
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build
 ```
