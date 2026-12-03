@@ -22,10 +22,10 @@ constexpr qint64 kMaxRemoteSize = 16 << 20;
 QThreadPool *pool()
 {
     static QThreadPool *p = [] {
-        auto *p = new QThreadPool(QCoreApplication::instance());
-        p->setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1)); // a core stays free for the UI
-        QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, p, &QThreadPool::clear);
-        return p;
+        auto *threads = new QThreadPool(QCoreApplication::instance());
+        threads->setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1)); // a core stays free for the UI
+        QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, threads, &QThreadPool::clear);
+        return threads;
     }();
     return p;
 }

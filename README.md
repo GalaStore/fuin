@@ -79,7 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
 | `FUIN_WITH_SFTP` | `ON` | `sftp://` through libssh if libssh ≥ 0.11 is found; without it, or with `-DFUIN_WITH_SFTP=OFF`, SFTP is left out |
-| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` the command-line `fuin` (`--version`, `--mcp`, `--context`) still builds; the GUI (`fuin-gui`) needs KIO until the remaining backends land |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` the command-line `fuin` still builds; on Windows, `fuin-gui` also builds (Qt clipboard and `ShellExecuteExW`). Linux and macOS without KIO still stop before the GUI, because they have no `Launcher::open` |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
@@ -92,6 +92,18 @@ cmake -S . -B build -DFUIN_BUILD_TESTS=ON && cmake --build build
 dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
 ./build/tests/bench_foldermodel 1000 10000 100000   # listing benchmark, prints ms per size and order
 ```
+
+### Windows
+
+CI runs a **Windows (MSVC, Qt 6)** job on `windows-latest` (`.github/workflows/windows.yml`): MSVC, Qt 6.12, `FUIN_WITH_KIO=OFF`, warnings as errors. It builds `fuin.exe` and `fuin-gui.exe`, runs the tests, deploys them with `windeployqt` plus libssh, OpenSSL, DuckDB and the MSVC runtime, starts the GUI with only `System32` on `PATH`, and uploads the `fuin-windows-x64` artifact. The job is not a required check yet.
+
+To build the pinned dependencies locally, from an *x64 Native Tools* prompt with Perl on `PATH`:
+
+```bat
+pwsh .github\scripts\windows-deps.ps1 deps
+```
+
+Then configure with `-DCMAKE_PREFIX_PATH=%CD%\deps` and put `deps\bin` on `PATH` to run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md). On Windows, `fuin-gui` builds without KIO. The artifact has not been started on a clean Windows 10/11 machine; the System32-only PATH start on the runner is the stand-in so far.
 
 Without a D-Bus session bus the rename test is skipped. See [CONTRIBUTING.md](CONTRIBUTING.md#tests).
 
@@ -123,7 +135,7 @@ Cursor (`~/.cursor/mcp.json`) and other clients:
 { "mcpServers": { "fuin": { "command": "fuin", "args": ["--mcp"] } } }
 ```
 
-On Windows, clients must start the console program `fuin.exe`, not `fuin-gui.exe`. Windows builds are not yet verified or released (see [#32](https://github.com/GalaStore/fuin/issues/32)). Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) and Cursor (`.cursor\mcp.json`):
+On Windows, clients must start the console program `fuin.exe`, not `fuin-gui.exe`. A Windows CI job now builds both executables (see [Windows](#windows) above); they are not yet released, and have not been started on a clean Windows 10/11 machine. Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) and Cursor (`.cursor\mcp.json`):
 
 ```json
 { "mcpServers": { "fuin": { "command": "fuin.exe", "args": ["--mcp"] } } }

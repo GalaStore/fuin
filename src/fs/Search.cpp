@@ -185,9 +185,9 @@ QString withSlash(const QString &path)
 QThreadPool *pool()
 {
     static QThreadPool *p = [] {
-        auto *p = new QThreadPool(QCoreApplication::instance());
-        p->setMaxThreadCount(QThread::idealThreadCount());
-        return p;
+        auto *threads = new QThreadPool(QCoreApplication::instance());
+        threads->setMaxThreadCount(QThread::idealThreadCount());
+        return threads;
     }();
     return p;
 }

@@ -129,7 +129,7 @@ QByteArray varint(quint64 v)
         char c = char(v & 0x7f);
         v >>= 7;
         if (v)
-            c |= char(0x80);
+            c |= '\x80';
         b += c;
     } while (v);
     return b;
@@ -718,7 +718,7 @@ void TestInspector::parquetMalformedFooter_data()
     QTest::newRow("too many children") << QByteArray(thList(2, 1, 12) + thBin(4, "schema") + thI32(1, 5) + thStop + thStop);
     QTest::newRow("negative children") << QByteArray(thList(2, 2, 12) + thBin(4, "schema") + thI32(1, 1) + thStop + thBin(4, "x") + thI32(1, -1) + thStop + thStop);
     QTest::newRow("extra elements") << QByteArray(thList(2, 3, 12) + root + x + x + thStop);
-    QTest::newRow("row groups first") << QByteArray(thList(4, 0, 12) + char(0xe9) + char(0x0c) + thStop);
+    QTest::newRow("row groups first") << QByteArray(thList(4, 0, 12) + '\xe9' + '\x0c' + thStop);
     QTest::newRow("list count past the end") << QByteArray(thList(2, 15, 12) + varint(quint64(1) << 40) + thStop);
     QTest::newRow("string past the end") << QByteArray(thList(2, 1, 12) + char(4 << 4 | 8) + varint(1u << 30) + "abc");
     QTest::newRow("endless varint") << QByteArray(thI32(1, 0).left(1) + QByteArray(16, '\xff') + thStop);
@@ -790,9 +790,9 @@ void TestInspector::parquetMutatedFooter()
 // Needs DuckDB; tst_inspector_noduckdb runs it with FUIN_DUCKDB_LIBRARY pointing nowhere for the note instead.
 void TestInspector::parquetRows()
 {
-    // A literal glob in the name must not read the decoy that the pattern would match.
-    const QString path = write(u"it's a[1]*.parquet"_s, fixture(u"pyarrow.parquet"_s));
-    write(u"it's a1x.parquet"_s, fixture(u"duckdb.parquet"_s));
+    // A literal glob in the name must not read the decoy that the pattern would match (no * or ?, which Windows forbids).
+    const QString path = write(u"it's a[1].parquet"_s, fixture(u"pyarrow.parquet"_s));
+    write(u"it's a1.parquet"_s, fixture(u"duckdb.parquet"_s));
 
     Inspector::Options lazy;
     lazy.parquetRows = false;

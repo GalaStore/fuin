@@ -257,7 +257,7 @@ int FolderModel::indexOfUrl(const QString &url) const
 {
     ensureRowIndex();
     QUrl u(url);
-    if (u.scheme().isEmpty())
+    if (u.scheme().size() <= 1) // "C:/x" parses with the scheme "c"
         u = QUrl::fromLocalFile(url);
     return m_rowCache.value(u, -1);
 }
@@ -1068,7 +1068,7 @@ void FolderModel::clearSelection()
 void FolderModel::selectUrl(const QString &url)
 {
     QUrl u(url);
-    if (u.scheme().isEmpty())
+    if (u.scheme().size() <= 1) // "C:/x" parses with the scheme "c"
         u = QUrl::fromLocalFile(url);
     m_pendingSelect = u.adjusted(QUrl::StripTrailingSlash);
     applyPendingSelect();

@@ -26,7 +26,8 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControl
 qt_standard_project_setup(REQUIRES 6.6)
 
 if(MSVC)
-  set(FUIN_WARNING_FLAGS /W4)
+  # C4702 (unreachable code) fires in Qt's own templates once the optimizer inlines them.
+  set(FUIN_WARNING_FLAGS /W4 /wd4702)
 else()
   set(FUIN_WARNING_FLAGS -Wall -Wextra -Wpedantic)
 endif()
@@ -107,9 +108,9 @@ elseif(NOT WIN32)
 endif()
 install(TARGETS fuin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-if(NOT FUIN_WITH_KIO)
-  # shortcut: the GUI still needs KIO for Clipboard and Launcher::open/openWithDialog, which have no native backends yet;
-  # only the platform layer, the command line and the tests that do not need the GUI build.
+if(NOT FUIN_WITH_KIO AND NOT WIN32)
+  # shortcut: on Linux and macOS the GUI still needs KIO for Launcher::open/openWithDialog, which have native backends
+  # on Windows only; there only the platform layer, the command line and the tests that do not need the GUI build.
   message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer, the command line and tests only")
   if(FUIN_BUILD_TESTS)
     enable_testing()
@@ -118,19 +119,23 @@ if(NOT FUIN_WITH_KIO)
   return()
 endif()
 
-# KDE's find modules (LibMount, UDev) are needed by KF6KIO's package config, which pulls in KF6Solid.
-find_package(ECM 6.0 NO_MODULE QUIET)
-if(ECM_FOUND)
-  list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ECM_FIND_MODULE_DIR})
+if(FUIN_WITH_KIO)
+  # KDE's find modules (LibMount, UDev) are needed by KF6KIO's package config, which pulls in KF6Solid.
+  find_package(ECM 6.0 NO_MODULE QUIET)
+  if(ECM_FOUND)
+    list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ECM_FIND_MODULE_DIR})
+  endif()
+  find_package(KF6KIO 6.0 REQUIRED)
+  find_package(KF6CoreAddons 6.0 REQUIRED)
+  find_package(KF6Config 6.0 REQUIRED)
+  target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
+  target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
+    src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
+    src/platform/kio/Launcher.cpp)
+  target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::ConfigCore)
+else()
+  target_sources(fuin_platform PRIVATE src/platform/Clipboard.cpp)
 endif()
-find_package(KF6KIO 6.0 REQUIRED)
-find_package(KF6CoreAddons 6.0 REQUIRED)
-find_package(KF6Config 6.0 REQUIRED)
-target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
-target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
-  src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
-  src/platform/kio/Launcher.cpp)
-target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::ConfigCore)
 
 add_executable(fuin-gui
   src/app/main.cpp

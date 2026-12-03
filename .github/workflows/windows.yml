@@ -1,0 +1,97 @@
+name: Windows
+
+on:
+  push:
+    branches: [main, 'ci/**']
+  pull_request:
+
+jobs:
+  build-windows:
+    name: Windows (MSVC, Qt 6)
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      # Without a console Qt logs to the debugger, which would hide test failures.
+      QT_FORCE_STDERR_LOGGING: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1.13.0
+      - uses: jurplel/install-qt-action@v4.5.0
+        with:
+          version: '6.12.1'
+          arch: win64_msvc2022_64
+          cache: true
+          # shortcut: aqtinstall 3.3.0 cannot read the Qt 6.11+ repository layout; back to aqtversion once a release can.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+      # Restored and saved separately, so the slow OpenSSL build is kept even when a later step fails.
+      - name: Restore libssh and DuckDB
+        id: deps
+        uses: actions/cache/restore@v5
+        with:
+          path: deps
+          key: windows-deps-${{ hashFiles('.github/scripts/windows-deps.ps1') }}
+      - name: Build libssh and fetch DuckDB
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: .github/scripts/windows-deps.ps1 deps
+      - name: Save libssh and DuckDB
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: deps
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_WITH_KIO=OFF -DFUIN_BUILD_TESTS=ON "-DCMAKE_PREFIX_PATH=$PWD/deps"
+      - name: Build
+        run: cmake --build build -- -k 0
+      - name: Tests
+        run: |
+          $env:PATH = "$PWD\deps\bin;$env:PATH"
+          ctest --test-dir build --output-on-failure -LE bench
+          # The rows test skips without DuckDB, which this job provides.
+          $out = ctest --test-dir build -R '^tst_inspector$' --verbose | Out-String
+          if ($out -notmatch 'PASS   : TestInspector::parquetRows\(\)') { throw "DuckDB did not load:`n$out" }
+      - name: Deploy
+        run: |
+          cmake --install build --prefix stage
+          windeployqt --release --no-compiler-runtime --qmldir qml stage/bin/fuin.exe stage/bin/fuin-gui.exe
+          Copy-Item deps/bin/*.dll, "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT/*.dll" stage/bin
+          Get-ChildItem -Recurse stage | Select-Object -ExpandProperty FullName
+      - name: Check the binaries
+        run: |
+          $headers = dumpbin /nologo /headers stage/bin/fuin.exe | Out-String
+          if ($headers -notmatch 'subsystem \(Windows CUI\)') { throw "fuin.exe is not a console program:`n$headers" }
+          $headers = dumpbin /nologo /headers stage/bin/fuin-gui.exe | Out-String
+          if ($headers -notmatch 'subsystem \(Windows GUI\)') { throw "fuin-gui.exe is not a GUI program:`n$headers" }
+          foreach ($exe in 'fuin', 'fuin-gui') {
+            mt.exe -nologo "-inputresource:stage/bin/$exe.exe;#1" "-out:$exe.manifest"
+            $manifest = Get-Content -Raw "$exe.manifest"
+            if ($manifest -notmatch '<activeCodePage[^>]*>UTF-8<') { throw "$exe.exe lacks the UTF-8 manifest:`n$manifest" }
+          }
+          # The command line must start without the GUI's libraries.
+          $deps = dumpbin /nologo /dependents stage/bin/fuin.exe | Out-String
+          Write-Output $deps
+          if ($deps -match 'Qt6(Gui|Qml|Quick|Widgets)') { throw 'fuin.exe links a Qt GUI library' }
+          # Only Windows itself on PATH, as on a clean machine: the DLLs must come from the deployed folder.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $out = stage/bin/fuin.exe --version
+          if ($out -notmatch '^fuin \d') { throw "fuin --version printed '$out'" }
+      - name: Start the deployed GUI
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $gui = Start-Process stage/bin/fuin-gui.exe -PassThru -RedirectStandardError gui.log
+          Start-Sleep 10
+          $exited = $gui.HasExited
+          if (!$exited) { Stop-Process $gui }
+          $log = Get-Content -Raw gui.log
+          Write-Output $log
+          if ($exited) { throw "fuin-gui exited with $($gui.ExitCode)" }
+          if ($log -match 'failed to load|is not installed|Could not') { throw 'fuin-gui logged a load error' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fuin-windows-x64
+          path: stage/bin

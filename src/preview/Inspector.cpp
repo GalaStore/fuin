@@ -665,7 +665,7 @@ QVariantMap Inspector::inspectGguf(const QString &path)
             tensors << QVariantMap{{u"name"_s, name}, {u"dtype"_s, t}, {u"shape"_s, u"["_s + shape.join(u", "_s) + u"]"_s}};
     }
     const QString arch = kv.value(u"general.architecture"_s).toString();
-    QVariantList fields{pair(QCoreApplication::translate("Inspector", "Format"), u"GGUF v%1"_s.arg(version))};
+    QVariantList fields{QVariant(pair(QCoreApplication::translate("Inspector", "Format"), u"GGUF v%1"_s.arg(version)))};
     auto add = [&](const QString &label, const QString &key) {
         if (kv.contains(key))
             fields << QVariant(pair(label, kv.value(key)));
@@ -698,7 +698,7 @@ QVariantMap Inspector::inspectOnnx(const QString &path)
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
         return error(f.errorString());
-    QVariantList fields{pair(QCoreApplication::translate("Inspector", "Format"), u"ONNX"_s)};
+    QVariantList fields{QVariant(pair(QCoreApplication::translate("Inspector", "Format"), u"ONNX"_s))};
     QStringList opsets;
     // Walk top-level ModelProto fields, seeking over the (large) graph.
     for (int guard = 0; guard < 64 && !f.atEnd(); ++guard) {

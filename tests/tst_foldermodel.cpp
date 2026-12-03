@@ -4,6 +4,7 @@
 #include "platform/Recents.h"
 
 #include <QAbstractItemModelTester>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,7 +19,6 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
-#include <utime.h>
 
 using namespace Qt::StringLiterals;
 
@@ -123,8 +123,9 @@ QStringList populate(const QString &dir, int n, bool shuffled)
 
 void touch(const QString &path, qint64 secs)
 {
-    const utimbuf t{secs, secs};
-    utime(QFile::encodeName(path).constData(), &t);
+    QFile f(path);
+    if (!f.open(QIODevice::ReadWrite) || !f.setFileTime(QDateTime::fromSecsSinceEpoch(secs), QFileDevice::FileModificationTime))
+        qFatal("cannot set the time of %s", qPrintable(path));
 }
 
 bool renameFile(const QString &from, const QString &to)
@@ -309,9 +310,9 @@ private Q_SLOTS:
         QVERIFY(mv(u"file2"_s, u".file2"_s));
         QVERIFY(QFile::remove(m.path(u"file6"_s)));
         createFile(m.path(u"file0new"_s));
-        QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), int(expected.size()) - 1, kTimeout);
+        // All three changes, which Windows may report in separate batches.
+        QTRY_VERIFY_WITH_TIMEOUT(m.indexOfUrl(m.path(u"file0new"_s)) >= 0 && m.rowCount() == int(expected.size()) - 1, kTimeout);
         QCOMPARE(m.indexOfUrl(m.path(u"file2"_s)), -1);
-        QVERIFY(m.indexOfUrl(m.path(u"file0new"_s)) >= 0);
         QCOMPARE(m.selectedNames(), QSet<QString>{u"file4b"_s});
         QCOMPARE(m.currentName(), u"file4b"_s);
     }
@@ -442,6 +443,9 @@ private Q_SLOTS:
     // HOME points to a temporary folder and the history is off, so nothing of the user's is listed or written.
     void crumbsAndUp()
     {
+#ifdef Q_OS_WIN
+        QSKIP("POSIX roots and HOME; on Windows the home folder comes from the account, and tst_paths covers drive roots");
+#endif
         QTemporaryDir home;
         QVERIFY(home.isValid());
         QVERIFY(QDir(home.path()).mkpath(u"a/b"_s));

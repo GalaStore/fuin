@@ -37,7 +37,15 @@ private Q_SLOTS:
         qputenv("HOME", QFile::encodeName(m_home.path()));
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_home.filePath(u"config"_s)));
         qputenv("XDG_DATA_HOME", QFile::encodeName(m_home.filePath(u"share"_s)));
+#ifdef Q_OS_WIN
+        // Windows takes the config folder from the user's account, so Qt's test mode moves it aside instead; the shell's
+        // own Recent folder comes from APPDATA.
+        QStandardPaths::setTestModeEnabled(true);
+        qputenv("APPDATA", QFile::encodeName(m_home.path()));
+        QVERIFY(Recents::file().contains(u"qttest"_s));
+#else
         QVERIFY(Recents::file().startsWith(m_home.path()));
+#endif
     }
 
     void init()
@@ -94,7 +102,9 @@ private Q_SLOTS:
         QFile f(Recents::file());
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(f.readAll().contains(QFile::encodeName(m_home.path())));
+#ifndef Q_OS_WIN // there initTestCase checked Qt's test-mode folder
         QCOMPARE(QFileInfo(Recents::file()).path(), m_home.filePath(u"config/fuin"_s));
+#endif
         f.close();
         QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate)); // a damaged file reads as empty
         f.write("not json");

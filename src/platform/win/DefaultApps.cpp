@@ -5,6 +5,7 @@
 #include "../DefaultApps.h"
 #include "../Launcher.h"
 #include "../RemoteFs.h"
+#include "../Terminal.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -113,7 +114,7 @@ QString sampleFile(const QString &ext)
     const QString path = QDir::toNativeSeparators(dir.filePath(QStringLiteral("sample") + ext));
     QFile f(path);
     if (!f.exists())
-        f.open(QIODevice::WriteOnly);
+        (void)f.open(QIODevice::WriteOnly);
     return path;
 }
 
@@ -180,6 +181,29 @@ void setPreferred(const QString &mimeType, const QString &id, QObject *context, 
 
 }
 
+void Launcher::open(const QUrl &url, QObject *context, std::function<void(const QString &mimeType)> onMimeType,
+                    std::function<void(const QString &error)> onError)
+{
+    localCopies({url}, context, [onMimeType, onError](const QList<QUrl> &files, const QString &error) {
+        if (!error.isEmpty() || files.isEmpty()) {
+            onError(error);
+            return;
+        }
+        const QString path = QDir::toNativeSeparators(files.first().toLocalFile());
+        onMimeType(QMimeDatabase().mimeTypeForFile(path).name());
+        const Com com;
+        // The shell shows its own dialogs, such as "Open with" for a type without an application.
+        SHELLEXECUTEINFOW info{};
+        info.cbSize = sizeof info;
+        info.fMask = SEE_MASK_NOASYNC;
+        info.hwnd = parentWindow();
+        info.lpFile = reinterpret_cast<LPCWSTR>(path.utf16());
+        info.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&info) && GetLastError() != ERROR_CANCELLED)
+            onError(qt_error_string(int(GetLastError())));
+    });
+}
+
 void Launcher::openWith(const QString &appId, const QList<QUrl> &urls, QObject *context, std::function<void(const QString &error)> onError)
 {
     localCopies(urls, context, [appId, onError](const QList<QUrl> &files, const QString &error) {
@@ -226,6 +250,18 @@ void Launcher::openWithDialog(const QList<QUrl> &urls)
     OPENASINFO info{reinterpret_cast<LPCWSTR>(path.utf16()), nullptr, OPEN_AS_INFO_FLAGS(OAIF_ALLOW_REGISTRATION | OAIF_EXEC)};
     const Com com;
     SHOpenWithDialog(parentWindow(), &info);
+}
+
+QString Launcher::terminal()
+{
+    return Terminal::detect();
+}
+
+// Windows runs console programs in a console of their own, so there is no terminal to configure.
+void Launcher::setTerminal(const QString &terminal, bool replace)
+{
+    Q_UNUSED(terminal);
+    Q_UNUSED(replace);
 }
 
 }

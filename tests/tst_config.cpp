@@ -17,7 +17,7 @@ private Q_SLOTS:
     {
         QStandardPaths::setTestModeEnabled(true);
         QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/fuin/fuin.conf"));
-        QVERIFY(Config::instance()->configFile().contains(QLatin1String(".qttest")));
+        QVERIFY(Config::instance()->configFile().contains(QLatin1String("qttest")));
     }
 
     void cleanupTestCase() { QFile::remove(Config::instance()->configFile()); }
@@ -124,8 +124,13 @@ private Q_SLOTS:
         QVERIFY(!c->isDir(QStringLiteral("/no/such/dir")));
         QVERIFY(c->isFile(c->configFile()));
         QVERIFY(!c->isFile(QStringLiteral("~")));
-        QVERIFY(c->hasProgram(QStringLiteral("sh")));
-        QVERIFY(c->hasProgram(QStringLiteral(" /bin/sh ")));
+#ifdef Q_OS_WIN
+        const QString program = QStringLiteral("cmd");
+#else
+        const QString program = QStringLiteral("sh");
+#endif
+        QVERIFY(c->hasProgram(program));
+        QVERIFY(c->hasProgram(u' ' + QStandardPaths::findExecutable(program) + u' '));
         QVERIFY(!c->hasProgram(QStringLiteral("no-such-program-fuin")));
         QVERIFY(!c->hasProgram(QString()));
     }
