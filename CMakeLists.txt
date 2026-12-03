@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.22)
+# Qt 6.12's minimum; it also goes into the app bundle's Info.plist. Ignored off Apple platforms.
+set(CMAKE_OSX_DEPLOYMENT_TARGET 14.4 CACHE STRING "Oldest macOS the build runs on")
 project(fuin VERSION 0.3.1 DESCRIPTION "Keyboard-first, AI-aware file manager (KIO + Qt Quick)" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -45,9 +47,9 @@ elseif(APPLE)
   enable_language(OBJCXX)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
     src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp src/platform/mac/DefaultApps.cpp
-    src/platform/mac/Thumbnailer.mm)
+    src/platform/mac/Thumbnailer.mm src/platform/mac/Launcher.mm)
   target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration"
-    "-framework Foundation" "-framework QuickLookThumbnailing")
+    "-framework Foundation" "-framework QuickLookThumbnailing" "-framework AppKit" "-framework UniformTypeIdentifiers")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
     src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp src/platform/linux/DefaultApps.cpp
@@ -75,6 +77,12 @@ if(FUIN_WITH_SFTP)
   endif()
 endif()
 
+if(APPLE)
+  # The installed tree is the app bundle: fuin-gui is its executable and the fuin command sits next to it, so the
+  # command finds the GUI and shares the bundle's Qt frameworks. Link Contents/MacOS/fuin into PATH to use it.
+  set(FUIN_BUNDLE Fuin.app/Contents)
+  set(CMAKE_INSTALL_BINDIR ${FUIN_BUNDLE}/MacOS CACHE PATH "")
+endif()
 include(GNUInstallDirs)
 
 # Code shared by the command line and the GUI. It needs Qt Core only, so `fuin --version`, `--mcp` and `--context`
@@ -90,7 +98,7 @@ endif()
 # The `fuin` command, a console program on Windows too. The GUI is a separate executable it replaces itself with
 # (exec), installed out of PATH; on Windows it sits next to fuin.exe and its Qt DLLs, and fuin starts it instead.
 add_executable(fuin src/main.cpp)
-if(WIN32)
+if(WIN32 OR APPLE)
   set(FUIN_GUI_DIR ${CMAKE_INSTALL_BINDIR})
   target_sources(fuin PRIVATE src/app/fuin.manifest)
 else()
@@ -108,9 +116,9 @@ elseif(NOT WIN32)
 endif()
 install(TARGETS fuin RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-if(NOT FUIN_WITH_KIO AND NOT WIN32)
-  # shortcut: on Linux and macOS the GUI still needs KIO for Launcher::open/openWithDialog, which have native backends
-  # on Windows only; there only the platform layer, the command line and the tests that do not need the GUI build.
+if(NOT FUIN_WITH_KIO AND NOT WIN32 AND NOT APPLE)
+  # shortcut: on Linux the GUI still needs KIO for Launcher::open/openWithDialog, which have native backends on Windows
+  # and macOS only; there only the platform layer, the command line and the tests that do not need the GUI build.
   message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer, the command line and tests only")
   if(FUIN_BUILD_TESTS)
     enable_testing()
@@ -190,6 +198,11 @@ if(FUIN_BUILD_TESTS)
 endif()
 
 install(TARGETS fuin-gui RUNTIME DESTINATION ${FUIN_GUI_DIR})
+if(APPLE)
+  configure_file(src/app/Info.plist.in Info.plist @ONLY)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/Info.plist DESTINATION ${FUIN_BUNDLE})
+  install(FILES assets/fuin.icns DESTINATION ${FUIN_BUNDLE}/Resources)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   install(FILES packaging/fuin.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES assets/fuin.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

@@ -866,7 +866,13 @@ struct DuckDb {
 
     DuckDb()
     {
-        QLibrary lib(qEnvironmentVariable("FUIN_DUCKDB_LIBRARY", u"duckdb"_s));
+        QString name = qEnvironmentVariable("FUIN_DUCKDB_LIBRARY");
+#ifdef Q_OS_MACOS
+        // A bare name never reaches the app bundle's Frameworks folder, which is on the executables' rpath.
+        if (name.isEmpty() && QLibrary(u"@rpath/libduckdb.dylib"_s).load())
+            name = u"@rpath/libduckdb.dylib"_s;
+#endif
+        QLibrary lib(name.isEmpty() ? u"duckdb"_s : name);
         const auto get = [&lib](auto &fn, const char *name) {
             fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(lib.resolve(name));
             return fn != nullptr;

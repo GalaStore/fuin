@@ -22,7 +22,7 @@ target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-if(FUIN_WITH_KIO OR WIN32)
+if(FUIN_WITH_KIO OR WIN32 OR APPLE)
     add_executable(tst_clipboard tst_clipboard.cpp)
     target_link_libraries(tst_clipboard PRIVATE fuin_platform Qt6::Test)
     add_test(NAME tst_clipboard COMMAND tst_clipboard)
@@ -177,7 +177,7 @@ foreach(mode version context mcp)
     set_tests_properties(smoke_${mode} PROPERTIES LABELS smoke ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endforeach()
 
-# These need the GUI, which builds without KIO on Windows only.
+# These need the GUI, which builds without KIO on Windows and macOS only.
 if(NOT TARGET fuin-gui)
     return()
 endif()

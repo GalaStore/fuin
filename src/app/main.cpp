@@ -27,6 +27,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
+#include <QFileOpenEvent>
 #include <QIcon>
 #include <QImageReader>
 #include <QQmlApplicationEngine>
@@ -53,6 +54,22 @@ static QString argToUrl(const QString &arg)
         return u.toString();
     return QUrl::fromLocalFile(QFileInfo(Config::expand(arg)).absoluteFilePath()).toString();
 }
+
+#ifdef Q_OS_MACOS
+// Finder's Open With and folders dropped on the Dock icon arrive as file open events, not as arguments.
+class FileOpenFilter : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::FileOpen)
+            return QObject::eventFilter(watched, event);
+        Q_EMIT static_cast<IpcServer *>(parent())->openRequested(static_cast<QFileOpenEvent *>(event)->url().toString(), false);
+        return true;
+    }
+};
+#endif
 
 // Creates the C++ singletons and types the QML side expects; returns the (not yet listening) IPC server.
 static IpcServer *registerQmlTypes(QObject *owner)
@@ -202,6 +219,9 @@ int main(int argc, char **argv)
 
     IpcServer *ipc = registerQmlTypes(&app);
     ipc->listen();
+#ifdef Q_OS_MACOS
+    app.installEventFilter(new FileOpenFilter(ipc));
+#endif
 
     QQmlApplicationEngine engine;
     setupEngine(engine, app);

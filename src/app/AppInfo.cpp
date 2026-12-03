@@ -22,8 +22,10 @@ QString AppInfo::executable() const
     const QString onPath = QStandardPaths::findExecutable(QStringLiteral("fuin"));
     if (!onPath.isEmpty())
         return QStringLiteral("fuin");
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN)
     return QCoreApplication::applicationDirPath() + QStringLiteral("/fuin.exe"); // the console command next to this GUI
+#elif defined(Q_OS_MACOS)
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/fuin"); // Finder starts the GUI without the command
 #else
     return QCoreApplication::arguments().constFirst(); // the fuin command, not fuin-gui
 #endif
