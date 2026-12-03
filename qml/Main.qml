@@ -34,5 +34,13 @@ QtObject {
     function onConfirmRequested(id, title, detail, client) { if (app.focused) app.focused.askAgent(id, title, detail, client); else Ipc.resolve(id, false) }
   }
 
+  property Connections remoteAuth: Connections {
+    target: RemoteAuth
+    function onTrustRequested(id, host, keyType, fingerprint, changed) {
+      if (app.focused) app.focused.askTrust(id, host, keyType, fingerprint, changed); else RemoteAuth.answer(id, false, "")
+    }
+    function onSecretRequested(id, host, prompt) { if (app.focused) app.focused.askSecret(id, host, prompt); else RemoteAuth.answer(id, false, "") }
+  }
+
   Component.onCompleted: openWindow(startUrl, revealUrl, startPreview)
 }

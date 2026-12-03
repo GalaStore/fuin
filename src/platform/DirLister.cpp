@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DirLister.h"
 #include "DirListerBackend.h"
+#include "RemoteFs.h"
 #include "TrashBackend.h"
 
 #include <QCoreApplication>
@@ -20,6 +21,12 @@ namespace {
 bool sameState(const FileEntry &a, const FileEntry &b)
 {
     return a.mtime == b.mtime && a.size == b.size && a.isDir == b.isDir && a.isLink == b.isLink;
+}
+
+QList<DirLister *> &listers() // UI thread only
+{
+    static QList<DirLister *> all;
+    return all;
 }
 
 // Queued on the application object, which outlives every DirLister; the worker never touches one.
@@ -45,6 +52,7 @@ DirLister::DirLister(QObject *parent)
 #ifdef FUIN_WITH_KIO
     m_kio = newKioLister(this);
 #endif
+    listers().append(this);
     m_settle.setSingleShot(true);
     m_settle.setInterval(100);
     connect(&m_settle, &QTimer::timeout, this, &DirLister::applyChanges);
@@ -52,6 +60,7 @@ DirLister::DirLister(QObject *parent)
 
 DirLister::~DirLister()
 {
+    listers().removeOne(this);
     stop();
 }
 
@@ -62,9 +71,11 @@ void DirLister::open(const QUrl &url)
     m_watch.reset();
     m_settle.stop();
     m_watched.clear();
+    m_remote.clear();
 #ifdef FUIN_WITH_KIO
-    kioOpen(m_kio, url);
-    if (!url.isLocalFile())
+    const bool native = url.isLocalFile() || RemoteFs::handles(url);
+    kioOpen(m_kio, native ? QUrl() : url);
+    if (!native)
         return;
 #endif
     Q_EMIT cleared();
@@ -72,6 +83,8 @@ void DirLister::open(const QUrl &url)
         // Watching first: whatever changes while the listing runs is checked once it completes.
         m_watched = url;
         watch();
+    } else if (RemoteFs::handles(url)) {
+        m_remote = url;
     }
     list(url);
 }
@@ -79,7 +92,7 @@ void DirLister::open(const QUrl &url)
 void DirLister::update(const QUrl &url)
 {
 #ifdef FUIN_WITH_KIO
-    if (!url.isLocalFile())
+    if (!url.isLocalFile() && !RemoteFs::handles(url))
         return kioUpdate(m_kio, url);
 #endif
     stop();
@@ -96,6 +109,13 @@ QUrl DirLister::upUrl(const QUrl &url)
     if (url.hasQuery())
         return url.adjusted(QUrl::RemoveQuery);
     return url.adjusted(QUrl::RemoveFragment | QUrl::StripTrailingSlash).adjusted(QUrl::RemoveFilename);
+}
+
+void DirLister::remoteChanged(const QList<QUrl> &folders)
+{
+    for (DirLister *q : std::as_const(listers()))
+        if (!q->m_remote.isEmpty() && folders.contains(q->m_remote.adjusted(QUrl::StripTrailingSlash)))
+            q->update(q->m_remote);
 }
 
 void DirLister::stop()
@@ -127,7 +147,11 @@ void DirLister::list(const QUrl &url)
 {
     if (url.scheme() == QLatin1String("trash"))
         return listTrashView();
-    if (!url.isLocalFile()) {
+#if !defined(FUIN_WITH_KIO) && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
+    if (url.scheme() == QLatin1String("smb"))
+        return mountShare(url);
+#endif
+    if (!url.isLocalFile() && !RemoteFs::handles(url)) {
         Q_EMIT failed(url.toDisplayString() + QStringLiteral(": not a local folder"));
         return;
     }
@@ -136,7 +160,7 @@ void DirLister::list(const QUrl &url)
     m_job = job;
     Q_EMIT started();
     // Diffs against what was already reported, so open() (nothing reported yet) and update() share one path.
-    QThreadPool::globalInstance()->start([job, path = url.toLocalFile(), old = m_entries] {
+    QThreadPool::globalInstance()->start([job, url, old = m_entries] {
         QSet<QString> seen; // of old: new items reach m_entries with their batch
         seen.reserve(old.size());
         QList<FileEntry> batch;
@@ -151,7 +175,7 @@ void DirLister::list(const QUrl &url)
             });
             sinceFlush.restart();
         };
-        const int err = listLocalDir(path, job->canceled, [&](FileEntry &&e) {
+        const auto add = [&](FileEntry &&e) {
             if (const auto o = old.constFind(e.name); o != old.cend()) {
                 seen.insert(e.name);
                 if (!sameState(*o, e))
@@ -162,24 +186,40 @@ void DirLister::list(const QUrl &url)
             // Few, big batches: each one costs the model a sorted merge. The timer keeps slow disks showing progress.
             if (batch.size() >= 4096 || sinceFlush.hasExpired(100))
                 flush();
-        });
+        };
+        QString error;
+        bool gone = false;
+        if (url.isLocalFile()) {
+            const QString path = url.toLocalFile();
+            if (const int err = listLocalDir(path, job->canceled, add)) {
+                error = path + QStringLiteral(": ") + qt_error_string(err);
+                gone = !QFileInfo(path).isDir();
+            }
+        } else {
+            const QString path = url.path(QUrl::FullyDecoded);
+            if (const auto fs = RemoteFs::get(url, error))
+                if (const std::error_code ec = fs->list(path.isEmpty() ? QStringLiteral("/") : path, job->canceled, add))
+                    error = QString::fromLocal8Bit(ec.message());
+            if (!error.isEmpty())
+                error = url.toDisplayString() + QStringLiteral(": ") + error;
+        }
         if (job->canceled)
             return;
         if (!batch.isEmpty())
             flush();
-        if (err) {
+        if (!error.isEmpty()) {
             // A folder deleted or replaced under us empties, as KIO reported it; other errors keep what was shown.
             QList<QUrl> deleted;
-            if (!QFileInfo(path).isDir())
+            if (gone)
                 for (const FileEntry &e : old)
                     deleted.append(e.url);
-            post(job, [path, err, deleted = std::move(deleted)](DirLister *q) {
+            post(job, [error, deleted = std::move(deleted)](DirLister *q) {
                 q->finishJob();
                 if (!deleted.isEmpty()) {
                     q->m_entries.clear();
                     Q_EMIT q->itemsDeleted(deleted);
                 }
-                Q_EMIT q->failed(path + QStringLiteral(": ") + qt_error_string(err));
+                Q_EMIT q->failed(error);
             });
             return;
         }
@@ -222,6 +262,28 @@ void DirLister::listTrashView()
         });
     });
 }
+
+#if !defined(FUIN_WITH_KIO) && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
+// The OS connects or mounts the share, asking for credentials its own way; the folder then opens where it is mounted.
+void DirLister::mountShare(const QUrl &url)
+{
+    auto job = std::make_shared<Job>();
+    job->owner = this;
+    m_job = job;
+    Q_EMIT started();
+    QThreadPool::globalInstance()->start([job, url] {
+        QString error;
+        const QUrl local = mountSmb(url, error);
+        post(job, [url, local, error](DirLister *q) {
+            q->finishJob();
+            if (local.isEmpty())
+                return Q_EMIT q->failed(url.toDisplayString() + QStringLiteral(": ") + error);
+            Q_EMIT q->redirected(local);
+            q->open(local);
+        });
+    });
+}
+#endif
 
 void DirLister::applyChanges()
 {

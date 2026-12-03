@@ -13,6 +13,7 @@
 #include "fs/ThumbnailProvider.h"
 #include "ipc/Ipc.h"
 #include "platform/Launcher.h"
+#include "platform/RemoteFs.h"
 #include "preview/CodeHighlighter.h"
 #include "preview/Previewer.h"
 #ifdef FUIN_WITH_PORTAL
@@ -94,6 +95,7 @@ static IpcServer *registerQmlTypes(QObject *owner)
     qmlRegisterSingletonInstance("Fuin", 1, 0, "AppInfo", info);
     qmlRegisterSingletonInstance("Fuin", 1, 0, "DefaultApps", defaultApps);
     qmlRegisterSingletonInstance("Fuin", 1, 0, "Ipc", ipc);
+    qmlRegisterSingletonInstance("Fuin", 1, 0, "RemoteAuth", platform::RemoteAuth::instance());
     qmlRegisterType<FolderModel>("Fuin", 1, 0, "FolderModel");
     qmlRegisterType<Previewer>("Fuin", 1, 0, "Previewer");
     qmlRegisterType<CodeHighlighter>("Fuin", 1, 0, "CodeHighlighter");

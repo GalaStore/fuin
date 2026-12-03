@@ -488,6 +488,50 @@ ApplicationWindow {
     agentDlg.reqId = id; agentDlg.title = title ? qsTranslate("McpServer", title) : qsTr("An agent wants to make a change"); agentDlg.detail = detail; agentDlg.client = client
     agentDlg.open(); appWin.raise(); appWin.requestActivate()
   }
+  // An SFTP server's key or a password, asked while its connection waits.
+  Modal {
+    id: trustDlg
+    property int reqId: -1
+    property string host: ""
+    property string fingerprint: ""
+    property bool changed: false
+    title: changed ? qsTr("The key of %1 has changed").arg(host) : qsTr("First connection to %1").arg(host)
+    icon: changed ? "warning" : "key"
+    closePolicy: Popup.NoAutoClose
+    Txt { width: parent.width; wrapMode: Text.Wrap; text: trustDlg.changed
+          ? qsTr("Someone may be intercepting the connection, or the server was reinstalled. Connect only if its administrator confirms this key: it is trusted for this connection only, and ~/.ssh/known_hosts keeps the old one.")
+          : qsTr("Check that this key matches the one the server's administrator gives you. Trusting it adds it to ~/.ssh/known_hosts.") }
+    Rectangle { width: parent.width; height: tfp.implicitHeight + 20; radius: 12; color: Theme.containerLowest
+      Txt { id: tfp; x: 12; y: 10; width: parent.width - 24; text: trustDlg.fingerprint; mono: true; font.pointSize: 9; wrapMode: Text.WrapAnywhere } }
+    buttons: [
+      Btn { kind: "text"; text: qsTr("Cancel"); onClicked: trustDlg.answer(false) },
+      Btn { kind: trustDlg.changed ? "danger" : "filled"; text: trustDlg.changed ? qsTr("Connect anyway") : qsTr("Trust"); onClicked: trustDlg.answer(true) }
+    ]
+    function answer(yes) { RemoteAuth.answer(reqId, yes, ""); close() }
+  }
+  Modal {
+    id: secretDlg
+    property int reqId: -1
+    property string prompt: ""
+    icon: "lock"
+    closePolicy: Popup.NoAutoClose
+    Txt { width: parent.width; wrapMode: Text.Wrap; text: secretDlg.prompt }
+    Field { id: secretField; width: parent.width; echoMode: TextInput.Password; Keys.onReturnPressed: secretDlg.answer(true); Keys.onEnterPressed: secretDlg.answer(true) }
+    buttons: [
+      Btn { kind: "text"; text: qsTr("Cancel"); onClicked: secretDlg.answer(false) },
+      Btn { kind: "filled"; text: qsTr("Connect"); onClicked: secretDlg.answer(true) }
+    ]
+    function answer(yes) { RemoteAuth.answer(reqId, yes, yes ? secretField.text : ""); secretField.text = ""; close() }
+    onOpened: secretField.forceActiveFocus()
+  }
+  function askTrust(id, host, keyType, fingerprint, changed) {
+    trustDlg.reqId = id; trustDlg.host = host; trustDlg.fingerprint = keyType + " " + fingerprint; trustDlg.changed = changed
+    trustDlg.open(); appWin.raise(); appWin.requestActivate()
+  }
+  function askSecret(id, host, prompt) {
+    secretDlg.reqId = id; secretDlg.title = host; secretDlg.prompt = prompt
+    secretDlg.open(); appWin.raise(); appWin.requestActivate()
+  }
   Modal {
     id: keysDlg
     title: qsTr("Keyboard shortcuts"); icon: "keyboard"
@@ -515,7 +559,7 @@ ApplicationWindow {
 
   // ---------------------------------------------------------------- shortcuts
   readonly property bool typing: !!activeFocusItem && activeFocusItem.cursorPosition !== undefined
-  readonly property bool modalOpen: delDlg.opened || nameDlg.opened || propsDlg.opened || agentDlg.opened || overwriteDlg.opened || emptyDlg.opened || keysDlg.opened || aboutDlg.opened || settingsDlg.opened || ctx.visible
+  readonly property bool modalOpen: delDlg.opened || nameDlg.opened || propsDlg.opened || agentDlg.opened || trustDlg.opened || secretDlg.opened || overwriteDlg.opened || emptyDlg.opened || keysDlg.opened || aboutDlg.opened || settingsDlg.opened || ctx.visible
   component Key: Shortcut { property bool always: false; enabled: !appWin.modalOpen && (always || !appWin.typing); context: Qt.WindowShortcut }
   Key { sequence: "Ctrl+L"; always: true; onActivated: pathBar.edit() }
   Key { sequence: "Ctrl+F"; always: true; onActivated: { search.forceActiveFocus(); search.selectAll() } }

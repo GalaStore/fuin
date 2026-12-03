@@ -15,6 +15,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Frameworks are not searched and only the platform layer and the tests that need nothing else are built, until the
   native backends land ([#16](https://github.com/GalaStore/fuin/issues/16)).
 - CI builds and tests with `FUIN_WITH_KIO=OFF` on an Arch image without any KDE Frameworks packages.
+- `sftp://` in every build through libssh instead of KIO's sftp worker: a `RemoteFs` interface in the platform layer
+  with an SFTP backend (CMake option `FUIN_WITH_SFTP`, on by default; without libssh 0.11 or newer the build goes on
+  without it). Other remote protocols still go through KIO in KIO builds. The server's key is checked against
+  `~/.ssh/known_hosts`: an unknown key is shown with its SHA-256 fingerprint and saved only once trusted, a changed key
+  is warned about and can be trusted for that connection only, never saved. Authentication tries ssh-agent, then the
+  key files (`~/.ssh/id_*` and the `IdentityFile`s of `~/.ssh/config`, asking for a locked key's passphrase), then a
+  password (also over keyboard-interactive); passwords and passphrases are asked in a dialog, used for the attempt
+  and wiped, never stored or logged. One session is shared per server, port and user. Listings arrive in batches
+  like local ones and refresh after Fūin's own jobs change the folder. Copy, move, delete, rename, new folder, new
+  file and undo between local folders and SFTP run in the native engine with progress, pause, cancel (no partial file
+  left), the conflict dialog, permissions and modification times; reads and writes keep 16 requests in flight.
+  Listing 50 000 files on a server on the same machine, connecting included, takes about 120 ms instead of about
+  180 ms through KIO's sftp worker and `KCoreDirLister` (10 000: 45 ms instead of 63 ms; an empty folder: 27 ms
+  instead of 40 ms). The preview downloads files up to 32 MiB into a temporary folder kept for the session, and
+  counts the items of a remote folder ([#22](https://github.com/GalaStore/fuin/issues/22)).
+- `smb://` through each OS: on Windows the share is connected with `WNetAddConnection2` (Windows asks for credentials
+  when needed) and opened as `\\server\share`; on macOS NetFS mounts it under `/Volumes`, asking in its own dialog.
+  Linux keeps KIO's smb worker, and gvfs mounts are local folders already. The Windows and macOS parts are written
+  but not compiled yet. The path bar's placeholder shows each platform's examples
+  ([#22](https://github.com/GalaStore/fuin/issues/22)).
 
 ### Changed
 

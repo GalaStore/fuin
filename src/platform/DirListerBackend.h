@@ -21,10 +21,16 @@ int listLocalDir(const QString &path, const std::atomic_bool &canceled, const st
 // Fills e as listLocalDir would for the child name of the folder at path. False when it no longer exists.
 bool statLocalEntry(const QString &path, const QString &name, FileEntry &e);
 
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+// Connects (Windows) or mounts (macOS) the share of an smb:// URL through the OS, which asks for credentials when it
+// needs them, and returns the local URL of the same folder; empty with error set when it fails. Blocks: worker only.
+QUrl mountSmb(const QUrl &url, QString &error);
+#endif
+
 #ifdef FUIN_WITH_KIO
 // A child of q forwarding a KCoreDirLister's signals to q.
 QObject *newKioLister(DirLister *q);
-// Lists a non-local URL through KIO, or with a local one stops the KIO listing.
+// Lists a URL through KIO, or with an empty one stops the KIO listing.
 void kioOpen(QObject *kio, const QUrl &url);
 void kioUpdate(QObject *kio, const QUrl &url);
 #endif

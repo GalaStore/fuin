@@ -1,12 +1,72 @@
 // SPDX-License-Identifier: MIT
 #include "Previewer.h"
 #include "Inspector.h"
+#include "../platform/RemoteFs.h"
 
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QPointer>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QtConcurrent>
+
+namespace {
+
+constexpr qint64 kMaxDownload = 32 * 1024 * 1024;
+
+QVariantMap failure(const QString &msg)
+{
+    return {{QStringLiteral("kind"), QStringLiteral("error")}, {QStringLiteral("msg"), msg}};
+}
+
+// A remote file is inspected from a local copy, kept until the app quits as localUrl; a folder is only counted.
+QVariantMap inspectRemote(const QUrl &url)
+{
+    QString error;
+    const auto fs = platform::RemoteFs::get(url, error);
+    if (!fs)
+        return failure(error);
+    const QString path = url.path(QUrl::FullyDecoded);
+    platform::RemoteFs::Stat st;
+    if (const std::error_code ec = fs->lstat(path, st))
+        return failure(QString::fromLocal8Bit(ec.message()));
+    if (std::filesystem::is_directory(st.status)) {
+        int dirs = 0, files = 0;
+        double bytes = 0;
+        const std::atomic_bool never = false;
+        fs->list(path, never, [&](platform::FileEntry &&e) {
+            if (e.isDir)
+                ++dirs;
+            else
+                ++files, bytes += double(e.size);
+        });
+        return {{QStringLiteral("kind"), QStringLiteral("folder")}, {QStringLiteral("dirs"), dirs}, {QStringLiteral("files"), files},
+                {QStringLiteral("bytes"), bytes}};
+    }
+    if (st.size > kMaxDownload)
+        return failure(Previewer::tr("Larger than %1 MiB: not downloaded for a preview").arg(kMaxDownload >> 20));
+    static const QTemporaryDir cache;
+    const QByteArray key = url.toEncoded() + ' ' + QByteArray::number(st.mtime) + ' ' + QByteArray::number(st.size);
+    const QString dir = cache.filePath(QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha1).toHex()));
+    const QString copy = dir + u'/' + url.fileName(QUrl::FullyDecoded);
+    if (!QFile::exists(copy)) {
+        const QString part = dir + QStringLiteral("/.part");
+        QDir().mkpath(dir);
+        QFile::remove(part);
+        if (const std::error_code ec = platform::download(*fs, path, part, [](qint64) { return true; })) {
+            QFile::remove(part);
+            return failure(QString::fromLocal8Bit(ec.message()));
+        }
+        QFile::rename(part, copy);
+    }
+    QVariantMap r = Inspector::inspect(copy);
+    r.insert(QStringLiteral("localUrl"), QUrl::fromLocalFile(copy).toString());
+    return r;
+}
+
+}
 
 Previewer::Previewer(QObject *parent)
     : QObject(parent)
@@ -34,9 +94,10 @@ void Previewer::reload()
     Q_EMIT resultChanged();
     QString path = m_source;
     const QUrl u(m_source);
+    const bool remote = platform::RemoteFs::handles(u);
     if (u.isLocalFile())
         path = u.toLocalFile();
-    if (path.isEmpty() || !QFileInfo(path).isAbsolute()) { // remote URLs: no inspection
+    if (!remote && (path.isEmpty() || !QFileInfo(path).isAbsolute())) { // other remote URLs: no inspection
         if (m_busy) {
             m_busy = false;
             Q_EMIT busyChanged();
@@ -55,7 +116,7 @@ void Previewer::reload()
         Q_EMIT resultChanged();
         Q_EMIT busyChanged();
     });
-    w->setFuture(QtConcurrent::run([path] { return Inspector::inspect(path); }));
+    w->setFuture(QtConcurrent::run([path, u, remote] { return remote ? inspectRemote(u) : Inspector::inspect(path); }));
 }
 
 QString Previewer::duckdbSql(const QString &path) const

@@ -4,10 +4,10 @@
 
 1. A file manager that is *faster to drive than Dolphin* for people who live in a terminal and an editor:
    keyboard first, instant filter, split panes, columns, good previews.
-2. Never reinvent file system plumbing: local folders are listed, watched, copied and trashed by native backends; **KIO** still
-   serves thumbnails, remote protocols and non-local jobs (and `trash:/` when `FUIN_WITH_KIO` is on); **Solid** for drives. The app is "a new face on KIO"
-   where those services are used. KIO and Solid sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the
-   seam where native backends plug in.
+2. Never reinvent file system plumbing: local folders are listed, watched, copied and trashed by native backends; `sftp://`
+   goes through libssh (`FUIN_WITH_SFTP`); **KIO** still serves thumbnails and the other remote protocols (and `trash:/` when
+   `FUIN_WITH_KIO` is on); **Solid** for drives. The app is "a new face on KIO" where those services are used. KIO and Solid
+   sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the seam where native backends plug in.
 3. Make the file manager a useful **bridge between the user and AI tools**: the place where you pick context for a
    chat, and the thing agents can ask "what is the user looking at?".
 4. Calm visuals: rounded cards, Material 3 colour roles, no dashed or stitched lines, motion that can be turned off.

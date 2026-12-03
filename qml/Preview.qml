@@ -100,7 +100,7 @@ Item {
       asynchronous: true
       horizontalAlignment: Image.AlignHCenter; verticalAlignment: Image.AlignTop
       sourceSize: Qt.size(Math.max(64, width * 1.5), Math.max(64, height * 1.5))
-      source: !entry ? "" : kind === "image" ? entry.url
+      source: !entry ? "" : kind === "image" ? (r.localUrl || entry.url)
             : (kind === "video" || kind === "pdf") ? "image://thumb/" + encodeURIComponent(entry.url) + "@" + entry.mtime : ""
     }
 

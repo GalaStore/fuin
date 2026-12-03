@@ -60,6 +60,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(tst_filejobs_volumes PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND libssh_FOUND)
+    add_executable(tst_sftp tst_sftp.cpp)
+    target_link_libraries(tst_sftp PRIVATE fuin_platform Qt6::Network Qt6::Test)
+    add_test(NAME tst_sftp COMMAND tst_sftp)
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(tst_trash tst_trash.cpp)
     target_link_libraries(tst_trash PRIVATE fuin_platform Qt6::Test)

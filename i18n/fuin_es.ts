@@ -192,12 +192,12 @@
     <message>
         <location line="+99"/>
         <location line="+246"/>
-        <location line="+133"/>
+        <location line="+177"/>
         <source>New folder</source>
         <translation>Nueva carpeta</translation>
     </message>
     <message>
-        <location line="-379"/>
+        <location line="-423"/>
         <source>new.txt</source>
         <translation>nuevo.txt</translation>
     </message>
@@ -218,12 +218,12 @@
     </message>
     <message>
         <location line="+4"/>
-        <location line="+366"/>
+        <location line="+410"/>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
     <message>
-        <location line="-301"/>
+        <location line="-345"/>
         <source>New tab (Ctrl+T)</source>
         <translation>Pestaña nueva (Ctrl+T)</translation>
     </message>
@@ -289,12 +289,12 @@
     </message>
     <message>
         <location line="+24"/>
-        <location line="+227"/>
+        <location line="+271"/>
         <source>Preview</source>
         <translation>Vista previa</translation>
     </message>
     <message>
-        <location line="-227"/>
+        <location line="-271"/>
         <source>AI</source>
         <translation>IA</translation>
     </message>
@@ -356,11 +356,13 @@
         <location line="+19"/>
         <location line="+25"/>
         <location line="+26"/>
+        <location line="+78"/>
+        <location line="+14"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location line="-113"/>
+        <location line="-205"/>
         <location line="+144"/>
         <source>%1 changes</source>
         <translation>%1 cambios</translation>
@@ -392,12 +394,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+175"/>
+        <location line="+219"/>
         <source>Copy path</source>
         <translation>Copiar ruta</translation>
     </message>
     <message>
-        <location line="-173"/>
+        <location line="-217"/>
         <source>Undo: %1</source>
         <translation>Deshacer: %1</translation>
     </message>
@@ -408,12 +410,12 @@
     </message>
     <message>
         <location line="+1"/>
-        <location line="+164"/>
+        <location line="+208"/>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
     <message>
-        <location line="-163"/>
+        <location line="-207"/>
         <source>Settings…</source>
         <translation>Ajustes…</translation>
     </message>
@@ -460,12 +462,12 @@
     <message>
         <location line="+8"/>
         <location line="+11"/>
-        <location line="+120"/>
+        <location line="+164"/>
         <source>Rename</source>
         <translation>Renombrar</translation>
     </message>
     <message>
-        <location line="-131"/>
+        <location line="-175"/>
         <source>New file</source>
         <translation>Nuevo archivo</translation>
     </message>
@@ -587,13 +589,13 @@
     </message>
     <message>
         <location line="+8"/>
-        <location line="+36"/>
+        <location line="+80"/>
         <location line="+8"/>
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location line="-37"/>
+        <location line="-81"/>
         <location line="+12"/>
         <source>An agent wants to make a change</source>
         <translation>Un agente quiere hacer un cambio</translation>
@@ -624,7 +626,42 @@
         <translation>Permitir</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
+        <source>The key of %1 has changed</source>
+        <translation>La clave de %1 ha cambiado</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>First connection to %1</source>
+        <translation>Primera conexión con %1</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Someone may be intercepting the connection, or the server was reinstalled. Connect only if its administrator confirms this key: it is trusted for this connection only, and ~/.ssh/known_hosts keeps the old one.</source>
+        <translation>Alguien podría estar interceptando la conexión, o el servidor se reinstaló. Conecta solo si su administrador confirma esta clave: se confía en ella solo para esta conexión y ~/.ssh/known_hosts conserva la anterior.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Check that this key matches the one the server&apos;s administrator gives you. Trusting it adds it to ~/.ssh/known_hosts.</source>
+        <translation>Comprueba que esta clave coincide con la que te da el administrador del servidor. Al confiar en ella se añade a ~/.ssh/known_hosts.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Connect anyway</source>
+        <translation>Conectar de todos modos</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Trust</source>
+        <translation>Confiar</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Connect</source>
+        <translation>Conectar</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Edit path</source>
         <translation>Editar ruta</translation>
     </message>
@@ -1099,22 +1136,27 @@ Ajustes: %2</translation>
 <context>
     <name>FileJobRunner</name>
     <message>
-        <location filename="../src/platform/FileJobRunner.cpp" line="+118"/>
+        <location filename="../src/platform/FileJobRunner.cpp" line="+267"/>
         <source>«%1»: %2</source>
         <translation>«%1»: %2</translation>
     </message>
     <message>
-        <location line="+237"/>
+        <location line="+169"/>
+        <source>this server has no trash</source>
+        <translation>este servidor no tiene papelera</translation>
+    </message>
+    <message>
+        <location line="+118"/>
         <source>it is inside the item it would replace</source>
         <translation>está dentro del elemento que reemplazaría</translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+132"/>
         <source>a folder cannot go inside itself</source>
         <translation>una carpeta no puede ir dentro de sí misma</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+66"/>
         <source>the trash has no record of where it came from</source>
         <translation>la papelera no tiene constancia de su origen</translation>
     </message>
@@ -2074,8 +2116,8 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+12"/>
-        <source>Path or URL (~/Dev, sftp://server/, smb://, trash:/ …)</source>
-        <translation>Ruta o URL (~/Dev, sftp://servidor/, smb://, trash:/ …)</translation>
+        <source>Path or URL (%1 …)</source>
+        <translation>Ruta o URL (%1 …)</translation>
     </message>
 </context>
 <context>
@@ -2396,6 +2438,22 @@ Ajustes: %2</translation>
     </message>
 </context>
 <context>
+    <name>Previewer</name>
+    <message>
+        <location filename="../src/preview/Previewer.cpp" line="+49"/>
+        <source>Larger than %1 MiB: not downloaded for a preview</source>
+        <translation>Más de %1 MiB: no se descarga para la vista previa</translation>
+    </message>
+</context>
+<context>
+    <name>RemoteFs</name>
+    <message>
+        <location filename="../src/platform/RemoteFs.cpp" line="+47"/>
+        <source>%1: locations are not supported in this build</source>
+        <translation>%1: estas ubicaciones no se admiten en esta compilación</translation>
+    </message>
+</context>
+<context>
     <name>SecretGuard</name>
     <message>
         <location filename="../src/ai/SecretGuard.cpp" line="+27"/>
@@ -2501,6 +2559,64 @@ Ajustes: %2</translation>
         <location line="+0"/>
         <source>Mount</source>
         <translation>Montar</translation>
+    </message>
+</context>
+<context>
+    <name>platform::SftpFs</name>
+    <message>
+        <location filename="../src/platform/sftp/SftpFs.cpp" line="+89"/>
+        <source>out of memory</source>
+        <translation>sin memoria</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>SFTP is not available on this server: %1</source>
+        <translation>SFTP no está disponible en este servidor: %1</translation>
+    </message>
+    <message>
+        <location line="+234"/>
+        <source>Wrong passphrase for %1, try again:</source>
+        <translation>Frase de contraseña incorrecta para %1, inténtalo de nuevo:</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Passphrase for %1:</source>
+        <translation>Frase de contraseña para %1:</translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <source>the server&apos;s key has changed and was not trusted</source>
+        <translation>la clave del servidor ha cambiado y no se confió en ella</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>the server&apos;s key was not trusted</source>
+        <translation>no se confió en la clave del servidor</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>the server accepted none of the keys</source>
+        <translation>el servidor no aceptó ninguna de las claves</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Wrong password, try again:</source>
+        <translation>Contraseña incorrecta, inténtalo de nuevo:</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Password:</source>
+        <translation>Contraseña:</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>authentication canceled</source>
+        <translation>autenticación cancelada</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>authentication failed</source>
+        <translation>falló la autenticación</translation>
     </message>
 </context>
 </TS>

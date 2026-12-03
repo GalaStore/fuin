@@ -84,7 +84,7 @@ QObject *newKioLister(DirLister *q)
 void kioOpen(QObject *kio, const QUrl &url)
 {
     auto *k = static_cast<KioLister *>(kio);
-    if (!url.isLocalFile()) {
+    if (!url.isEmpty()) {
         k->lister->openUrl(url);
         return;
     }
