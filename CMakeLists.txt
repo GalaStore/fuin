@@ -44,7 +44,7 @@ elseif(APPLE)
   target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
-    src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp)
+    src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp src/platform/linux/DefaultApps.cpp)
   find_package(Qt6 REQUIRED COMPONENTS DBus)
   target_link_libraries(fuin_platform PRIVATE Qt6::DBus)
 endif()
@@ -90,7 +90,7 @@ find_package(KF6Config 6.0 REQUIRED)
 target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
 target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
-  src/platform/kio/Launcher.cpp src/platform/kio/DefaultApps.cpp
+  src/platform/kio/Launcher.cpp
   src/platform/kio/Thumbnailer.cpp)
 target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::Service KF6::ConfigCore)
 

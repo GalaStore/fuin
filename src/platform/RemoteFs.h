@@ -66,6 +66,9 @@ protected:
 // A partial copy is left for the caller to remove.
 std::error_code download(RemoteFs &fs, const QString &path, const QString &localPath, const std::function<bool(qint64)> &progress);
 std::error_code upload(const QString &localPath, RemoteFs &fs, const QString &path, const std::function<bool(qint64)> &progress);
+// Local files for urls, downloading the remote ones on a worker thread into a folder removed when Fūin quits. done
+// runs on the GUI thread, unless context is gone, with the files in order, or with an error and none.
+void localCopies(const QList<QUrl> &urls, QObject *context, std::function<void(const QList<QUrl> &files, const QString &error)> done);
 
 // What connecting sessions ask the user: the app answers on the UI thread while the session waits.
 // A question nothing is connected to is answered no.

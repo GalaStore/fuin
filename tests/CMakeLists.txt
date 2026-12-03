@@ -76,6 +76,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME tst_trash COMMAND tst_trash)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(tst_defaultapps tst_defaultapps.cpp)
+    target_link_libraries(tst_defaultapps PRIVATE fuin_platform Qt6::Test)
+    add_test(NAME tst_defaultapps COMMAND tst_defaultapps)
+endif()
+
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
 target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
 
