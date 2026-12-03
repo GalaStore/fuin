@@ -12,10 +12,19 @@ endforeach()
 # A throwaway HOME keeps the user's config out of the test, and the MCP roots sandbox defaults to ~,
 # so the fixture has to live under it.
 set(home "${WORK}/home")
+if(CMAKE_HOST_WIN32)
+    # Windows takes the home folder and the config from the user's account, not from the environment, so the fixture
+    # goes to the temporary folder inside the home folder (in its long form, as Qt compares it), with the user's config.
+    file(REAL_PATH "$ENV{TEMP}" temp)
+    set(home "${temp}/fuin-smoke/${MODE}")
+    file(REMOVE_RECURSE "${home}")
+endif()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${home}")
 set(ENV{HOME} "${home}")
 set(ENV{XDG_CONFIG_HOME} "${home}/.config")
+# The build folder may sit in a git checkout that ignores it, which would leave `git ls-files` nothing to pack.
+set(ENV{GIT_CEILING_DIRECTORIES} "${home}")
 
 set(fixture "${home}/fixture")
 set(secret "FUIN_SMOKE_SECRET_7f3a")
