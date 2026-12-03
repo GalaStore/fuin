@@ -53,6 +53,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Finder does. Free-space bars, places and bookmarks (kept in `fuin.conf`) are unchanged. `tst_volumes` covers
   listing, hot-plugging, mounting and ejecting against a fake UDisks2 on the test's private bus. The Windows and macOS
   sources are written but not compiled yet ([#24](https://github.com/GalaStore/fuin/issues/24)).
+- Default applications and *Open with* from each OS in every build instead of KService and `KApplicationTrader`,
+  which Fūin no longer uses directly (KIO builds still pull KService in through KIO). On Linux Fūin reads the XDG MIME
+  applications spec itself: the `.desktop` files in `$XDG_DATA_HOME/applications` and each `$XDG_DATA_DIRS/applications`
+  (an id higher up hides the same id further down, `Hidden` and a missing `TryExec` hide an application), and every
+  `mimeapps.list` in the spec's order, `$desktop-mimeapps.list` for each `XDG_CURRENT_DESKTOP` first, from
+  `$XDG_CONFIG_HOME` and `$XDG_CONFIG_DIRS` down to the application folders, with added and removed associations,
+  aliases and parent types. Choosing a default in *Ajustes* writes `[Default Applications]` and moves the application
+  to the front of `[Added Associations]` in `$XDG_CONFIG_HOME/mimeapps.list`, keeping every other line and a
+  symlinked file, so GLib (`gio mime`), xdg-utils and KDE see the same default. Installed or removed applications
+  show up within a second. *Open with* runs the application's `Exec` line itself (field codes, quoting, `Terminal=`
+  applications through the configured terminal); applications that take URLs get remote files as they are and the
+  others get a local copy, downloaded through `RemoteFs` for `sftp://`. On Windows the handlers come from
+  `SHAssocEnumHandlers` and open the files through `IAssocHandler::Invoke`; Windows lets only the user change a
+  default, so choosing one opens the system's *Open with* dialog, as *Ajustes* explains. On macOS LaunchServices lists,
+  opens with and sets the default by UTI. `tst_defaultapps` covers the lookup order, writing defaults, added and
+  removed associations, listing and launching against fake `.desktop` files in a temporary `HOME`. The Windows and
+  macOS sources are written but not compiled yet ([#25](https://github.com/GalaStore/fuin/issues/25)).
 
 ### Changed
 
