@@ -99,7 +99,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
-target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
+target_link_libraries(fuin_foldermodel PUBLIC fuin_core)
 
 add_executable(tst_foldermodel tst_foldermodel.cpp)
 target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test)

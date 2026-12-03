@@ -7,14 +7,12 @@
 #include "FileKind.h"
 
 #include <QDir>
-#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
 #include <QStandardPaths>
-#include <QtConcurrent>
 
 #include <algorithm>
 #include <numeric>
@@ -113,12 +111,30 @@ FolderModel::FolderModel(QObject *parent)
     m_searchDebounce.setSingleShot(true);
     m_searchDebounce.setInterval(220);
     connect(&m_searchDebounce, &QTimer::timeout, this, &FolderModel::runSearch);
+    connect(&m_search, &QFutureWatcher<Search::Hit>::resultsReadyAt, this, [this](int begin, int end) {
+        if (!searching())
+            return;
+        QList<FolderEntry> batch;
+        batch.reserve(end - begin);
+        for (int i = begin; i < end; ++i)
+            batch.append(FolderEntry(m_search.resultAt(i).file, m_collator));
+        const int first = int(m_view.size());
+        beginInsertRows({}, first, first + int(batch.size()) - 1);
+        m_results.append(batch);
+        m_view.append(batch);
+        endInsertRows();
+        m_rowsDirty = true;
+        Q_EMIT countChanged();
+    });
+    connect(&m_search, &QFutureWatcher<Search::Hit>::finished, this, [this] {
+        m_searchBusy = false;
+        Q_EMIT searchChanged();
+    });
 }
 
 FolderModel::~FolderModel()
 {
-    if (m_search)
-        m_search->kill();
+    m_search.cancel();
     if (m_dirtyProc)
         m_dirtyProc->kill();
     if (m_repoProc)
@@ -377,8 +393,7 @@ void FolderModel::open(const QUrl &url, bool pushHistory)
     m_filter.clear();
     m_query.clear();
     m_results.clear();
-    if (m_search)
-        m_search->kill();
+    m_search.cancel();
     m_searchBusy = false;
     m_sel.clear();
     m_anchor = -1;
@@ -933,7 +948,7 @@ void FolderModel::setTypeFilter(const QStringList &patterns)
     rebuild();
 }
 
-// ---------------------------------------------------------------- search (fd, fallback QDirIterator)
+// ---------------------------------------------------------------- search
 
 void FolderModel::setSearchQuery(const QString &q)
 {
@@ -942,8 +957,7 @@ void FolderModel::setSearchQuery(const QString &q)
     const bool was = searching();
     m_query = q;
     if (!searching()) {
-        if (m_search)
-            m_search->kill();
+        m_search.cancel();
         m_results.clear();
         m_searchBusy = false;
         Q_EMIT searchChanged();
@@ -959,82 +973,19 @@ void FolderModel::runSearch()
 {
     if (!searching() || !m_url.isLocalFile())
         return;
-    if (m_search) {
-        m_search->disconnect(this);
-        m_search->kill();
-        m_search->deleteLater();
-    }
+    m_search.cancel();
     m_results.clear();
     m_searchBusy = true;
     Q_EMIT searchChanged();
     rebuild();
 
-    const QString root = m_url.toLocalFile();
-    const QString query = m_query.trimmed();
-    const QString fd = QStandardPaths::findExecutable(QStringLiteral("fd"));
-    if (fd.isEmpty()) {
-        // Fallback: plain recursive walk off the GUI thread.
-        const bool hidden = m_showHidden;
-        auto *watcher = new QFutureWatcher<QStringList>(this);
-        connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher, query] {
-            watcher->deleteLater();
-            if (query != m_query.trimmed())
-                return;
-            for (const QString &p : watcher->result())
-                m_results.append(FolderEntry(FileEntry::fromLocalFile(p), m_collator));
-            m_searchBusy = false;
-            Q_EMIT searchChanged();
-            rebuild();
-        });
-        watcher->setFuture(QtConcurrent::run([root, query, hidden] {
-            QStringList out;
-            QDir::Filters f = QDir::AllEntries | QDir::NoDotAndDotDot;
-            if (hidden)
-                f |= QDir::Hidden;
-            QDirIterator it(root, f, QDirIterator::Subdirectories);
-            while (it.hasNext() && out.size() < kMaxResults) {
-                it.next();
-                if (it.fileName().contains(query, Qt::CaseInsensitive))
-                    out << it.filePath();
-            }
-            return out;
-        }));
-        return;
-    }
-    auto *p = new QProcess(this);
-    m_search = p;
-    QStringList args{QStringLiteral("--absolute-path"), QStringLiteral("--color"), QStringLiteral("never"), QStringLiteral("--ignore-case"),
-                     QStringLiteral("--fixed-strings"), QStringLiteral("--max-results"), QString::number(kMaxResults)};
-    if (m_showHidden)
-        args << QStringLiteral("--hidden") << QStringLiteral("--exclude") << QStringLiteral(".git");
-    args << QStringLiteral("--") << query << root;
-    connect(p, &QProcess::readyReadStandardOutput, this, [this, p] {
-        QList<FolderEntry> batch;
-        while (p->canReadLine()) {
-            QString line = QString::fromUtf8(p->readLine()).trimmed();
-            if (line.endsWith(QLatin1Char('/')) && line.size() > 1)
-                line.chop(1);
-            if (!line.isEmpty())
-                batch.append(FolderEntry(FileEntry::fromLocalFile(line), m_collator));
-        }
-        if (batch.isEmpty())
-            return;
-        const int first = int(m_view.size());
-        beginInsertRows({}, first, first + int(batch.size()) - 1);
-        m_results.append(batch);
-        m_view.append(batch);
-        endInsertRows();
-        m_rowsDirty = true;
-        Q_EMIT countChanged();
-    });
-    connect(p, &QProcess::finished, this, [this, p] {
-        if (m_search == p) {
-            m_searchBusy = false;
-            Q_EMIT searchChanged();
-        }
-        p->deleteLater();
-    });
-    p->start(fd, args);
+    Search::Query q;
+    q.root = m_url.toLocalFile();
+    q.text = m_query.trimmed();
+    q.match = q.text.contains(u'*') || q.text.contains(u'?') ? Search::Match::Glob : Search::Match::Substring;
+    q.hidden = m_showHidden;
+    q.limit = kMaxResults;
+    m_search.setFuture(Search::start(q));
 }
 
 // ---------------------------------------------------------------- selection
