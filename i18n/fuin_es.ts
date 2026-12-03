@@ -2482,8 +2482,8 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Install ffmpegthumbs / kdegraphics-thumbnailers for thumbnails</source>
-        <translation>Instala ffmpegthumbs / kdegraphics-thumbnailers para miniaturas</translation>
+        <source>Install ffmpegthumbnailer (videos) or evince (PDF) for thumbnails</source>
+        <translation>Instala ffmpegthumbnailer (vídeos) o evince (PDF) para miniaturas</translation>
     </message>
 </context>
 <context>

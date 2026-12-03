@@ -101,7 +101,7 @@ Item {
       horizontalAlignment: Image.AlignHCenter; verticalAlignment: Image.AlignTop
       sourceSize: Qt.size(Math.max(64, width * 1.5), Math.max(64, height * 1.5))
       source: !entry ? "" : kind === "image" ? (r.localUrl || entry.url)
-            : (kind === "video" || kind === "pdf") ? "image://thumb/" + encodeURIComponent(entry.url) + "@" + entry.mtime : ""
+            : (kind === "video" || kind === "pdf") ? entry.thumb : ""
     }
 
     // code / text
@@ -193,7 +193,7 @@ Item {
       emblem: kind === "folder" ? "konoha" : "tomoe"
       title: kind === "error" ? qsTr("No preview") : kind === "binary" ? qsTr("Binary file") : kind === "folder" ? (entry ? qsTr("Folder") : qsTr("Select a file"))
            : kind === "video" || kind === "pdf" ? qsTr("No thumbnail") : kind === "audio" ? qsTr("Audio") : ""
-      hint: kind === "error" ? (r.msg || "") : kind === "folder" ? qsTr("%1 folders · %2 files").arg(r.dirs).arg(r.files) : (kind === "video" || kind === "pdf") ? qsTr("Install ffmpegthumbs / kdegraphics-thumbnailers for thumbnails") : ""
+      hint: kind === "error" ? (r.msg || "") : kind === "folder" ? qsTr("%1 folders · %2 files").arg(r.dirs).arg(r.files) : (kind === "video" || kind === "pdf") && Qt.platform.os === "linux" ? qsTr("Install ffmpegthumbnailer (videos) or evince (PDF) for thumbnails") : ""
     }
     Spinner { anchors.centerIn: parent; visible: pv.busy }
   }
