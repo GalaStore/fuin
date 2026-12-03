@@ -14,6 +14,13 @@ with and without `-DFUIN_WITH_KIO=OFF` (platform layer and the backend-free test
 `sftp://` needs libssh 0.11 or newer (`pacman -S libssh`); without it the build goes on without SFTP, and
 `-DFUIN_WITH_SFTP=OFF` leaves it out on purpose.
 
+On Windows, CI builds with MSVC and Qt 6.12 (`.github/workflows/windows.yml`), with warnings as errors and
+`FUIN_WITH_KIO=OFF`. From an *x64 Native Tools* prompt with Perl on `PATH` (OpenSSL's build needs it),
+`pwsh .github/scripts/windows-deps.ps1 deps` builds libssh and fetches DuckDB at pinned versions; configure with
+`-DCMAKE_PREFIX_PATH=%CD%\deps` and put `deps\bin` on `PATH` to run the tests. Windows takes the home and config
+folders from the account rather than `HOME`, so there the smoke tests put their fixture under `%TEMP%` and read your
+own `fuin.conf`.
+
 ## Tests
 
 `-DFUIN_BUILD_TESTS=ON` builds `tests/`: `tst_foldermodel` (QTest, with a fatal `QAbstractItemModelTester`) covers

@@ -99,6 +99,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the GUI offscreen on a small folder with `HOME` and the XDG folders in a temporary folder: time to the first frame
   and RSS and mapped libraries once idle. It fails when `--version` takes 10 ms or 15 MiB or more, or the first frame
   80 ms or more ([#30](https://github.com/GalaStore/fuin/issues/30)).
+- A Windows CI job (`windows-latest`, MSVC, Qt 6.12, `FUIN_WITH_KIO=OFF`, warnings as errors) builds `fuin.exe` and
+  `fuin-gui.exe`, runs the tests (`tst_dirlister` and `tst_filejobs` stay POSIX-only for now), checks that `fuin.exe`
+  is a console program and that both carry the UTF-8 manifest, deploys them with `windeployqt`, the MSVC runtime,
+  libssh, OpenSSL and DuckDB into one folder, starts the GUI from it with only `System32` on `PATH`, and uploads it as
+  the `fuin-windows-x64` artifact. `.github/scripts/windows-deps.ps1` builds libssh 0.12.2 against OpenSSL 3.5.10 and
+  fetches DuckDB 2.0.1, each pinned by SHA-256. The GUI now builds without KIO on Windows: the clipboard goes through
+  Qt with the cut marks of KDE and Explorer, and files open through the shell. Compiling the Windows code for the
+  first time fixed file times on copy, paths like `C:/…` being read as URLs with the scheme `c` when selecting, and
+  the first field of the GGUF and ONNX previews ([#32](https://github.com/GalaStore/fuin/issues/32)).
+- The smoke tests no longer pack nothing when the build folder sits in a git checkout that ignores it.
 
 ### Changed
 
