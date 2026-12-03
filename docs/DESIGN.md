@@ -12,6 +12,7 @@
    backends plug in.
    The *Recent* place is Fūin's own history (`recent.json`, listed as `recent:/`), not KIO's `recentlyused:/`.
    *Open with* and default applications come from the XDG MIME spec on Linux, the shell on Windows and LaunchServices on macOS, not KService.
+   Local path roots, breadcrumbs and valid names come from `src/platform/Paths.h` (pure string logic, POSIX or Windows style, so Linux can test both). Internal paths stay in Qt's `/` form; the UI shows native separators. On Windows, drive letters and UNC shares are roots, and the native lister and file engine use `\\?\` long paths (written, not compiled yet).
 3. Make the file manager a useful **bridge between the user and AI tools**: the place where you pick context for a
    chat, and the thing agents can ask "what is the user looking at?".
 4. Calm visuals: rounded cards, Material 3 colour roles, no dashed or stitched lines, motion that can be turned off.
