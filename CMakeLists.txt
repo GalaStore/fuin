@@ -14,7 +14,7 @@ option(FUIN_WITH_PARQUET "Parquet preview via Apache Arrow C++" ON)
 option(FUIN_WITH_SYNTAX "Syntax highlighting via KSyntaxHighlighting" ON)
 option(FUIN_WITH_SFTP "sftp:// in every build through libssh (KIO builds use it instead of KIO's sftp worker)" ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  option(FUIN_WITH_KIO "File system and launching through KDE Frameworks (KIO, KService)" ON)
+  option(FUIN_WITH_KIO "File system and launching through KDE Frameworks (KIO)" ON)
   option(FUIN_WITH_PORTAL "Serve the xdg-desktop-portal file chooser (fuin --portal)" ON)
 endif()
 option(FUIN_BUILD_TESTS "FolderModel tests and listing benchmark (CTest)" OFF)
@@ -85,14 +85,13 @@ if(ECM_FOUND)
 endif()
 find_package(KF6KIO 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
-find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
 target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
 target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
   src/platform/kio/Launcher.cpp
   src/platform/kio/Thumbnailer.cpp)
-target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::Service KF6::ConfigCore)
+target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::ConfigCore)
 
 add_executable(fuin
   src/main.cpp
