@@ -11,6 +11,8 @@ cmake --build build && ./build/fuin
 
 The build must stay warning-free (`-Wall -Wextra -Wpedantic`); CI builds with warnings as errors on Arch Linux,
 with and without Arrow/Parquet, and with `-DFUIN_WITH_KIO=OFF` (platform layer and the backend-free tests, no KDE Frameworks installed).
+`sftp://` needs libssh 0.11 or newer (`pacman -S libssh`); without it the build goes on without SFTP, and
+`-DFUIN_WITH_SFTP=OFF` leaves it out on purpose.
 
 ### Arrow soname bumps (Arch Linux)
 

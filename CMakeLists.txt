@@ -12,6 +12,7 @@ endif()
 
 option(FUIN_WITH_PARQUET "Parquet preview via Apache Arrow C++" ON)
 option(FUIN_WITH_SYNTAX "Syntax highlighting via KSyntaxHighlighting" ON)
+option(FUIN_WITH_SFTP "sftp:// in every build through libssh (KIO builds use it instead of KIO's sftp worker)" ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   option(FUIN_WITH_KIO "File system, launching and devices through KDE Frameworks (KIO, KService, Solid)" ON)
   option(FUIN_WITH_PORTAL "Serve the xdg-desktop-portal file chooser (fuin --portal)" ON)
@@ -32,7 +33,7 @@ endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
-  src/platform/FileJobRunner.cpp)
+  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp)
 if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp)
 elseif(APPLE)
@@ -46,8 +47,19 @@ target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
 target_sources(fuin_platform PRIVATE src/platform/FileEntry.h src/platform/DirLister.h src/platform/DirListerBackend.h
-  src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/TrashBackend.h src/platform/Clipboard.h src/platform/Launcher.h
+  src/platform/RemoteFs.h src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/TrashBackend.h src/platform/Clipboard.h src/platform/Launcher.h
   src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
+if(FUIN_WITH_SFTP)
+  find_package(libssh 0.11 CONFIG QUIET)
+  if(libssh_FOUND)
+    target_sources(fuin_platform PRIVATE src/platform/sftp/SftpFs.cpp)
+    target_link_libraries(fuin_platform PRIVATE ssh)
+    target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_SFTP)
+    message(STATUS "SFTP: libssh ${libssh_VERSION}")
+  else()
+    message(STATUS "SFTP: disabled (libssh 0.11 or newer not found)")
+  endif()
+endif()
 
 if(NOT FUIN_WITH_KIO)
   # shortcut: the app still needs KIO until the native backends land (#19-#26); only the platform layer and the tests
