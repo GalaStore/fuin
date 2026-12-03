@@ -193,7 +193,8 @@ QVariant FolderModel::roleValue(const FileEntry &it, int role) const
         const QString kind = FileKind::classify(it.name, it.mime(), it.isDir);
         if (kind != QLatin1String("image") && kind != QLatin1String("video") && kind != QLatin1String("pdf"))
             return QString();
-        return QStringLiteral("image://thumb/") + QString::fromLatin1(QUrl::toPercentEncoding(it.url.toString())) + QLatin1Char('@')
+        const QUrl file = it.localPath.isEmpty() ? it.url : QUrl::fromLocalFile(it.localPath); // trash:/ items
+        return QStringLiteral("image://thumb/") + QString::fromLatin1(QUrl::toPercentEncoding(file.toString())) + QLatin1Char('@')
             + QString::number(it.mtime);
     }
     }

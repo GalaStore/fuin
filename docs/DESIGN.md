@@ -6,8 +6,8 @@
    keyboard first, instant filter, split panes, columns, good previews.
 2. Never reinvent file system plumbing: local folders are listed, watched, copied and trashed by native backends; `sftp://`
    goes through libssh (`FUIN_WITH_SFTP`); drives come from UDisks2 on Linux (`QStorageInfo` for network shares and when
-   UDisks2 is not running), drive letters on Windows and DiskArbitration on macOS; bookmarks stay in `fuin.conf`. **KIO** still
-   serves thumbnails and the other remote protocols (and `trash:/` when `FUIN_WITH_KIO` is on). The app is "a new face on KIO"
+   UDisks2 is not running), drive letters on Windows and DiskArbitration on macOS; bookmarks stay in `fuin.conf`. Thumbnails are
+   native (freedesktop.org cache on Linux, visible items first). **KIO** still serves the other remote protocols (and `trash:/` when `FUIN_WITH_KIO` is on). The app is "a new face on KIO"
    where those services are used. KIO sits behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the seam where native
    backends plug in.
    The *Recent* place is Fūin's own history (`recent.json`, listed as `recent:/`), not KIO's `recentlyused:/`.

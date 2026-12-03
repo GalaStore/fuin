@@ -16,7 +16,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 - Tabs, split view (F3) with copy/move to the other pane (F5/F6), grid · list · Miller columns.
 - Breadcrumb path bar that turns into an editable field (Ctrl+L) with Tab completion. `sftp://` works in every build through libssh (host-key check against `~/.ssh/known_hosts`, ssh-agent / key / password prompts, copy and preview with the native engine). `smb://` goes through the OS on Windows and macOS; on Linux it still uses KIO, as do other remote URLs (`mtp:/`, `remote:/`…). The *Recent* place is Fūin's own history (`recent.json` next to `fuin.conf`, the newest 200 local paths), merged with the OS's recent documents (`recently-used.xbel` on Linux) and listed as `recent:/`. *Ajustes → Places* can turn it off or clear it; names the secret guard flags are never recorded.
 - Sidebar with places, project folders, removable drives (UDisks2 on Linux, with usage bars and mount/eject; `QStorageInfo` for network shares and when UDisks2 is not running), network and trash. Bookmarks stay in `fuin.conf`.
-- Thumbnails through KIO's thumbnailers (images, video, PDF, … — whatever plugins are installed).
+- Thumbnails are made natively: images by Qt at the target size, videos and PDFs through installed `.thumbnailer` programs (`ffmpegthumbnailer`, `evince` or `papers`). On Linux they follow the freedesktop.org cache (`~/.cache/thumbnails`, shared with other file managers). Visible items are done first; requests for items scrolled away are dropped.
 - Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. KIO builds also list, restore and empty `trash:/` through KIO, and still serve other remote protocols. **Undo** (Ctrl+Z) uses Fūin's own history.
 - Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…* (Linux runs the application's `.desktop` `Exec` line itself; Windows and macOS use the shell / LaunchServices).
 - Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works. Remote SFTP folders are not watched.
@@ -58,7 +58,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
 # optional but recommended
-sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats
+sudo pacman -S --needed arrow fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats
 ```
 
 Then either build the package (`cd packaging && makepkg -si`, which builds the latest release) or build from source:
@@ -213,13 +213,13 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 
 ## Architecture
 
-C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, `PreviewJob`, KFileItem,
-Arrow, all behind the platform layer; local folders are listed, watched, copied and trashed natively, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, KFileItem,
+Arrow, all behind the platform layer; local folders are listed, watched, copied and trashed natively, thumbnails are native with the freedesktop.org cache, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps and SFTP (libssh) backends per OS, other backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps, thumbnails and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)
