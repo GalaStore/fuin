@@ -106,7 +106,7 @@ static int runPortal(QApplication &app)
             qmlRegisterSingletonInstance("Fuin", 1, 0, "Portal", portal);
             engine = new QQmlApplicationEngine(&app);
             setupEngine(*engine, app);
-            engine->load(QUrl(u"qrc:/qml/PortalRoot.qml"_s));
+            engine->loadFromModule("FuinUi", "PortalRoot");
             // Never the GUI's socket: agents must keep talking to the file manager, not to a picker.
             if (qEnvironmentVariableIntValue("FUIN_DEV") == 1)
                 ipc->listen(QFileInfo(Config::socketPath()).absolutePath() + u"/fuin-portal.sock"_s);
@@ -204,6 +204,6 @@ int main(int argc, char **argv)
     engine.setInitialProperties({{u"startUrl"_s, revealUrl.isEmpty() ? start : revealUrl},
                                  {u"revealUrl"_s, revealUrl},
                                  {u"startPreview"_s, p.isSet(preview)}});
-    engine.load(QUrl(u"qrc:/qml/Main.qml"_s));
+    engine.loadFromModule("FuinUi", "Main");
     return app.exec();
 }

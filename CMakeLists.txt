@@ -155,11 +155,15 @@ if(FUIN_WITH_PORTAL)
 endif()
 
 file(GLOB FUIN_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml qml/*.js)
-qt_add_resources(fuin-gui fuin_ui
+# A QML module so qmlcachegen compiles the QML ahead of time; the C++ types stay in the imperatively registered Fuin.
+if(QT_KNOWN_POLICY_QTP0004)
+  qt_policy(SET QTP0004 NEW)
+endif()
+qt_add_qml_module(fuin-gui URI FuinUi VERSION 1.0 QML_FILES ${FUIN_QML})
+qt_add_resources(fuin-gui fuin_assets
   PREFIX "/"
-  FILES ${FUIN_QML} assets/tomoe.svg assets/konoha.svg assets/leaf.svg assets/fuin.svg assets/fonts/FuinIcons.ttf)
+  FILES assets/tomoe.svg assets/konoha.svg assets/leaf.svg assets/fuin.svg assets/fonts/FuinIcons.ttf)
 
-# The QML lives in a plain resource, not a QML module, so lupdate is pointed at it explicitly.
 qt_add_translations(fuin-gui
   TS_FILES i18n/fuin_es.ts
   SOURCES ${FUIN_QML}
