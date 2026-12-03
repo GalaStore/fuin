@@ -334,12 +334,15 @@ FocusScope {
     displaced: Transition { enabled: Theme.animations && !pane.listing; NumberAnimation { properties: "y"; duration: Theme.dur(160); easing.type: Easing.OutCubic } }
   }
 
-  ColumnsView {
+  // Built only in columns mode: it lists and watches up to two ancestor folders.
+  Loader {
     id: columns
+    readonly property var currentList: item ? item.currentList : null
     anchors.fill: parent
     anchors.margins: 6
-    visible: pane.viewMode === "columns"
-    pane: paneSelf
+    active: pane.viewMode === "columns"
+    focus: active
+    sourceComponent: ColumnsView { pane: paneSelf }
   }
 
   // ---------- states: loading / empty / error / filter chip
