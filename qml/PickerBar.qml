@@ -31,7 +31,7 @@ Rectangle {
 
   function refreshChosen() { chosenFiles = pane ? pane.model.selectedItems().filter(e => !e.isDir).map(e => e.url) : [] }
   onPaneChanged: refreshChosen()
-  function validName(n) { return n.trim() !== "" && n.indexOf("/") < 0 && n !== "." && n !== ".." }
+  function validName(n) { return FileOps.nameError(n) === "" }
   function saveUrl() { return AppInfo.toUrl(pane.model.localPath.replace(/\/$/, "") + "/" + name.trim()) }
   function accept() {
     if (!canAccept) return

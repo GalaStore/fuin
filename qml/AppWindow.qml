@@ -361,6 +361,7 @@ ApplicationWindow {
     property string mode: "rename"
     property string target: ""
     property string initial: ""
+    readonly property string error: FileOps.nameError(nameField.text)
     title: mode === "rename" ? qsTr("Rename") : mode === "folder" ? qsTr("New folder") : qsTr("New file")
     icon: mode === "rename" ? "edit" : mode === "folder" ? "create_new_folder" : "note_add"
     Field {
@@ -369,14 +370,14 @@ ApplicationWindow {
       Keys.onReturnPressed: nameDlg.accept()
       Keys.onEnterPressed: nameDlg.accept()
     }
-    Txt { visible: nameField.text.indexOf("/") >= 0; text: qsTr("The name cannot contain «/»"); color: Theme.error; font.pointSize: 9 }
+    Txt { visible: nameField.text.trim() !== "" && nameDlg.error !== ""; width: parent.width; wrapMode: Text.Wrap; text: nameDlg.error; color: Theme.error; font.pointSize: 9 }
     buttons: [
       Btn { kind: "text"; text: qsTr("Cancel"); onClicked: nameDlg.close() },
-      Btn { kind: "filled"; text: nameDlg.mode === "rename" ? qsTr("Rename") : qsTr("Create"); enabled2: nameField.text.trim() !== "" && nameField.text.indexOf("/") < 0; onClicked: nameDlg.accept() }
+      Btn { kind: "filled"; text: nameDlg.mode === "rename" ? qsTr("Rename") : qsTr("Create"); enabled2: nameDlg.error === ""; onClicked: nameDlg.accept() }
     ]
     function accept() {
       const n = nameField.text.trim()
-      if (n === "" || n.indexOf("/") >= 0) return
+      if (error !== "") return
       if (mode === "rename") { if (n !== initial) FileOps.rename(target, n) }
       else if (mode === "folder") FileOps.mkdir(target, n)
       else FileOps.newFile(target, n)

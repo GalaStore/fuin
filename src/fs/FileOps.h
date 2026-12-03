@@ -58,6 +58,8 @@ public:
     Q_INVOKABLE void mkdir(const QString &dirUrl, const QString &name);
     Q_INVOKABLE void newFile(const QString &dirUrl, const QString &name);
     Q_INVOKABLE void rename(const QString &url, const QString &newName);
+    // Why name (trimmed) cannot be a file name on this OS, or empty when it can.
+    Q_INVOKABLE QString nameError(const QString &name) const;
     Q_INVOKABLE void undo();
     Q_INVOKABLE void cancelAll();
     // action: "overwrite" | "skip" | "keep" (both, under a free name) | "cancel" (the job)
@@ -89,6 +91,7 @@ Q_SIGNALS:
 
 private:
     void track(platform::Job *job, const QString &label, const QString &doneText, bool undoable);
+    bool checkName(const QString &name);
     void recompute();
     static QList<QUrl> toUrls(const QStringList &urls);
     static QUrl toUrl(const QString &s);
