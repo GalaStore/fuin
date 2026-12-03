@@ -55,10 +55,7 @@ ApplicationWindow {
     if (o) o.navigate(url)
   }
   function reveal(url, withPreview) {
-    const trimmed = url.replace(/\/+$/, "")
-    let parent = trimmed.substring(0, trimmed.lastIndexOf("/"))
-    if (parent.endsWith(":/") || parent.endsWith("://")) parent += "/"
-    pane.navigate(parent || url)
+    pane.navigate(AppInfo.parentUrl(url) || url)
     pane.model.selectUrl(url)
     if (withPreview) rightPanel = "preview"
     appWin.raise(); appWin.requestActivate()
@@ -112,9 +109,8 @@ ApplicationWindow {
     return "SELECT * FROM " + fn + "(" + sqlQuote(path) + ") LIMIT 100;"
   }
   function openDuckdb(path) {
-    const dir = path.substring(0, path.lastIndexOf("/")) || "/"
     const view = "CREATE VIEW t AS " + duckSql(path).replace(" LIMIT 100;", ";")
-    FileOps.openTerminal(dir, ["duckdb", "-cmd", view + " SUMMARIZE t;"])
+    FileOps.openTerminal(path, ["duckdb", "-cmd", view + " SUMMARIZE t;"])
   }
   function confirmDelete(urls) { delDlg.urls = urls; delDlg.open() }
   function confirmEmptyTrash() { emptyDlg.open() }

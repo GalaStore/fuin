@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "fs/FolderModel.h"
 #include "platform/FileJobRunner.h"
+#include "platform/Recents.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
@@ -8,6 +9,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -395,6 +397,44 @@ private Q_SLOTS:
             QCOMPARE(m.repoBranch(), sha);
             QCOMPARE(m.repoDirty(), 2);
         }
+    }
+
+    // HOME points to a temporary folder and the history is off, so nothing of the user's is listed or written.
+    void crumbsAndUp()
+    {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QVERIFY(QDir(home.path()).mkpath(u"a/b"_s));
+        const QByteArray oldHome = qgetenv("HOME");
+        qputenv("HOME", QFile::encodeName(home.path()));
+        platform::Recents::setEnabled(false);
+        const auto restore = qScopeGuard([&] {
+            qputenv("HOME", oldHome);
+            platform::Recents::setEnabled(true);
+        });
+        const auto field = [](const QVariantList &crumbs, const char *key) {
+            QStringList out;
+            for (const QVariant &c : crumbs)
+                out << c.toMap().value(QString::fromLatin1(key)).toString();
+            return out;
+        };
+
+        Model m;
+        QVERIFY(m.list(u"/"_s));
+        QVERIFY(!m.canUp());
+        QCOMPARE(m.title(), u"System"_s);
+        QCOMPARE(field(m.crumbs(), "label"), QStringList{u"/"_s});
+        QCOMPARE(field(m.crumbs(), "icon"), QStringList{u"hard_drive"_s});
+        QCOMPARE(field(m.crumbs(), "url"), QStringList{u"file:///"_s});
+
+        QVERIFY(m.list(home.filePath(u"a/b/"_s)));
+        QVERIFY(m.canUp());
+        QCOMPARE(m.displayPath(), u"~/a/b"_s);
+        QCOMPARE(field(m.crumbs(), "label"), (QStringList{u"Home"_s, u"a"_s, u"b"_s}));
+        QCOMPARE(field(m.crumbs(), "icon"), (QStringList{u"home"_s, QString(), QString()}));
+        QCOMPARE(field(m.crumbs(), "url").last(), QUrl::fromLocalFile(home.filePath(u"a/b"_s)).toString());
+        QVERIFY(m.waitListed([&] { m.up(); }));
+        QCOMPARE(m.displayPath(), u"~/a"_s);
     }
 
     void selectionSurvivesListing_data() { listing_data(); }

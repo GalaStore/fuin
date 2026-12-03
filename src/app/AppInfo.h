@@ -34,6 +34,8 @@ public:
     Q_INVOKABLE QString prettyPath(const QString &urlOrPath) const;
     Q_INVOKABLE QString toLocal(const QString &url) const;
     Q_INVOKABLE QString toUrl(const QString &path) const;
+    Q_INVOKABLE QString parentUrl(const QString &url) const;
+    // The typed local path with its last folder completed as far as the matches agree; empty when none match.
+    Q_INVOKABLE QString completePath(const QString &text) const;
     Q_INVOKABLE bool grabWindow(QObject *window, const QString &path) const; // dev automation / docs screenshots
-    Q_INVOKABLE QStringList childDirs(const QString &dir, const QString &prefix) const;
 };

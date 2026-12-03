@@ -86,6 +86,6 @@ function count(n) {
 function appName(cmd) {
   const known = { cursor: "Cursor", code: "VS Code", codium: "VSCodium", zed: "Zed", kate: "Kate", nvim: "Neovim", kitty: "kitty", foot: "foot" }
   if (!cmd) return qsTr("editor")
-  const base = String(cmd).split("/").pop().split(" ")[0]
+  const base = String(cmd).split(/[\\/]/).pop().split(" ")[0].replace(/\.exe$/i, "")
   return known[base] || (base.charAt(0).toUpperCase() + base.slice(1))
 }
