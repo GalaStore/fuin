@@ -22,6 +22,12 @@ target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+if(FUIN_WITH_KIO OR WIN32)
+    add_executable(tst_clipboard tst_clipboard.cpp)
+    target_link_libraries(tst_clipboard PRIVATE fuin_platform Qt6::Test)
+    add_test(NAME tst_clipboard COMMAND tst_clipboard)
+endif()
+
 add_executable(tst_paths tst_paths.cpp)
 target_link_libraries(tst_paths PRIVATE fuin_platform Qt6::Test)
 add_test(NAME tst_paths COMMAND tst_paths)
