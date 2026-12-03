@@ -107,7 +107,7 @@ fuin --mcp                    # MCP server on stdio
 fuin --portal                 # file chooser portal backend (started by D-Bus, not by hand)
 ```
 
-`fuin` is a small Qt-Core-only command line: it answers `--version`, `--mcp` and `--context` itself (about 1.7 ms and 11 MiB for `--version`) and hands over (`execv`) to `fuin-gui` for everything else, including `--portal`. `fuin-gui` is installed to `libexec/fuin/` (or sits next to `fuin` in a build tree); packagers must install both. The desktop file and the portal service still start `fuin`. The QML is compiled ahead of time; settings, simple dialogs and the columns view are built on first use. `bench_startup` tracks `--version`, `--mcp`, linked libraries and time to the first frame (the 80 ms first-frame target is not met yet: about 138–151 ms on the reference machine).
+`fuin` is a small Qt-Core-only command line: it answers `--version`, `--mcp` and `--context` itself (about 1.7 ms and 11 MiB for `--version`) and starts `fuin-gui` for everything else, including `--portal` (`execv` on Linux; `QProcess::startDetached` on Windows). On Linux, `fuin-gui` is installed to `libexec/fuin/`; on Windows, `fuin-gui.exe` is a GUI-subsystem program installed next to the console `fuin.exe` (where the Qt DLLs are). Packagers must install both. The desktop file and the portal service still start `fuin`. The QML is compiled ahead of time; settings, simple dialogs and the columns view are built on first use. `bench_startup` tracks `--version`, `--mcp`, linked libraries and time to the first frame (the 80 ms first-frame target is not met yet: about 138–151 ms on the reference machine).
 
 ### Connect an agent (MCP)
 
@@ -122,6 +122,14 @@ Cursor (`~/.cursor/mcp.json`) and other clients:
 ```json
 { "mcpServers": { "fuin": { "command": "fuin", "args": ["--mcp"] } } }
 ```
+
+On Windows, clients must start the console program `fuin.exe`, not `fuin-gui.exe`. Windows builds are not yet verified or released (see [#32](https://github.com/GalaStore/fuin/issues/32)). Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) and Cursor (`.cursor\mcp.json`):
+
+```json
+{ "mcpServers": { "fuin": { "command": "fuin.exe", "args": ["--mcp"] } } }
+```
+
+If `fuin.exe` is not on `PATH`, use its full path. Point the Start menu shortcut and file associations at `fuin-gui.exe`.
 
 Tools: `fuin_get_current_view`, `fuin_list_directory`, `fuin_read_file`, `fuin_search`,
 `fuin_inspect`, `fuin_context_pack`, `fuin_reveal`, and (write, confirmation required)
