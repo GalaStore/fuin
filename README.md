@@ -18,7 +18,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 - Sidebar with places, project folders, removable drives (UDisks2 on Linux, with usage bars and mount/eject; `QStorageInfo` for network shares and when UDisks2 is not running), network and trash. Bookmarks stay in `fuin.conf`.
 - Thumbnails through KIO's thumbnailers (images, video, PDF, … — whatever plugins are installed).
 - Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. KIO builds also list, restore and empty `trash:/` through KIO, and still serve other remote protocols. **Undo** (Ctrl+Z) uses Fūin's own history.
-- Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…*.
+- Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…* (Linux runs the application's `.desktop` `Exec` line itself; Windows and macOS use the shell / LaunchServices).
 - Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works. Remote SFTP folders are not watched.
 - Type-to-filter, recursive search with `fd` (falls back to a built-in walker), hidden files toggle (Ctrl+H).
 - Git awareness: branch + dirty count badges on repositories, repo chip in the path bar.
@@ -56,7 +56,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
-  kio kio-extras kcoreaddons kservice syntax-highlighting
+  kio kio-extras kcoreaddons syntax-highlighting
 # optional but recommended
 sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats
 ```
@@ -66,7 +66,7 @@ Then either build the package (`cd packaging && makepkg -si`, which builds the l
 ### From source (any distro)
 
 Requirements: CMake ≥ 3.22, a C++20 compiler, Qt ≥ 6.6 (Core, Gui, Widgets, Qml, Quick, QuickControls2,
-Concurrent, Network, Svg), KDE Frameworks 6 (KIO, CoreAddons, Service; SyntaxHighlighting optional). Drives use UDisks2 on Linux (no direct Solid dependency).
+Concurrent, Network, Svg), KDE Frameworks 6 (KIO, CoreAddons; SyntaxHighlighting optional). Drives use UDisks2 on Linux (no direct Solid or KService dependency).
 Optional: Apache Arrow/Parquet C++ for Parquet previews, and libssh ≥ 0.11 for `sftp://` (the build continues without it). The icon font is bundled.
 
 ```sh
@@ -80,7 +80,7 @@ cmake --install build
 | `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
 | `FUIN_WITH_SFTP` | `ON` | `sftp://` through libssh if libssh ≥ 0.11 is found; without it, or with `-DFUIN_WITH_SFTP=OFF`, SFTP is left out |
-| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
@@ -199,8 +199,10 @@ Changes are saved to `fuin.conf` and apply right away; clearing a field or *Rest
 Fūin only reads the shell settings file and never writes to it.
 
 Its *Aplicaciones por defecto* page sets the default application for each file type, with every installed
-candidate. Changes go to `~/.config/mimeapps.list` (the XDG standard, shared with every desktop app) and KSycoca
-is rebuilt. The file context menu's *Cambiar app por defecto…* opens it on that file's type.
+candidate. On Linux, changes go to `$XDG_CONFIG_HOME/mimeapps.list` (the XDG standard, shared with GLib, xdg-utils and KDE; a
+symlinked file is written through). `kbuildsycoca6` is no longer needed. On Windows, choosing a default opens the system's
+*Open with* dialog, because only the user may change one there. On macOS, LaunchServices sets the default by UTI.
+The file context menu's *Cambiar app por defecto…* opens the page on that file's type.
 
 Outside Plasma, KIO's `TerminalApplication` (used for `Terminal=true` apps such as vim) is usually unset and
 defaults to Konsole. On start, if it is missing or not installed, Fūin writes its own terminal to
@@ -217,7 +219,7 @@ Arrow, all behind the platform layer; local folders are listed, watched, copied 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, recents, launching, drives, thumbnails; native folder listers, watchers, file-operation engines, trash, recents, volumes and SFTP (libssh) backends per OS, other backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)

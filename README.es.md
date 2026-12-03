@@ -38,7 +38,7 @@ aquí, tus ficheros.
 
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
-  kio kio-extras kcoreaddons kservice syntax-highlighting
+  kio kio-extras kcoreaddons syntax-highlighting
 sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats  # opcional
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build
@@ -47,7 +47,7 @@ cmake --build build && cmake --install build
 > **Nota (Arch):** si una actualización cambia el *soname* de Arrow (p. ej. `libarrow.so.2500` → `.2600`),
 > Fūin deja de arrancar con «cannot open shared object file»: vuelve a compilar e instalar con los comandos de arriba.
 
-Otras distribuciones: CMake ≥ 3.22, C++20, Qt ≥ 6.6, KDE Frameworks 6 (KIO, CoreAddons, Service). Los discos usan UDisks2 en Linux (ya no hay dependencia directa de Solid). Opcional: libssh ≥ 0.11 para `sftp://` (sin él la compilación sigue). La
+Otras distribuciones: CMake ≥ 3.22, C++20, Qt ≥ 6.6, KDE Frameworks 6 (KIO, CoreAddons). Los discos usan UDisks2 en Linux (ya no hay dependencia directa de Solid ni de KService). Opcional: libssh ≥ 0.11 para `sftp://` (sin él la compilación sigue). La
 fuente de iconos va incluida. Detalles en el [README en inglés](README.md#from-source-any-distro).
 
 ### Tests
@@ -97,7 +97,7 @@ editor, con lo que detecta el modo automático), *Lugares* (carpetas de proyecto
 *Apariencia* (animaciones, velocidad, archivo de colores y de ajustes del shell) y *Agentes (MCP)* (raíces y
 permiso de escritura). Los cambios se guardan en `fuin.conf` y se aplican al momento. También incluye
 *Aplicaciones por defecto*: la aplicación por defecto de cada tipo de archivo y todas las instaladas que lo
-admiten. Se guarda en `~/.config/mimeapps.list` (estándar XDG, común a todo el escritorio). Fuera de Plasma,
+admiten. En Linux se escribe en `$XDG_CONFIG_HOME/mimeapps.list` (estándar XDG, que también leen GLib, xdg-utils y KDE); ya no hace falta `kbuildsycoca6`. En Windows, cambiar un predeterminado abre el diálogo *Abrir con* del sistema. Fuera de Plasma,
 Fūin indica a KIO qué terminal usar para apps como vim en `~/.config/fuinrc` (nunca en `kdeglobals`).
 
 ## Hoja de ruta
