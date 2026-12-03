@@ -80,7 +80,8 @@ Rectangle {
     selectionColor: Theme.primary; selectedTextColor: Theme.textOnPrimary
     verticalAlignment: TextInput.AlignVCenter
     background: null
-    placeholderText: qsTr("Path or URL (~/Dev, sftp://server/, smb://, trash:/ …)")
+    placeholderText: qsTr("Path or URL (%1 …)").arg(Qt.platform.os === "windows" ? "C:\\Users, \\\\server\\share, sftp://server/"
+                     : Qt.platform.os === "osx" ? "~/Dev, sftp://server/, smb://server/share" : "~/Dev, sftp://server/, smb://, trash:/")
     placeholderTextColor: Theme.outline
     onAccepted: { root.pane.navigate(text.trim()); root.editing = false }
     Keys.onEscapePressed: { root.editing = false; root.pane.focusView() }
