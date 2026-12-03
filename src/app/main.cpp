@@ -32,6 +32,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QTranslator>
 #include <QUrl>
 
@@ -155,7 +156,8 @@ int main(int argc, char **argv)
     auto *translator = new QTranslator(&app);
     if (translator->load(QLocale(), u"fuin"_s, u"_"_s, u":/i18n"_s))
         QCoreApplication::installTranslator(translator);
-    app.setWindowIcon(QIcon::fromTheme(u"fuin"_s, QIcon(u":/assets/fuin.svg"_s)));
+    // The icon theme lookup takes a few ms, so the main window gets the icon after its first frame.
+    const auto setIcon = [] { QApplication::setWindowIcon(QIcon::fromTheme(u"fuin"_s, QIcon(u":/assets/fuin.svg"_s))); };
     QQuickStyle::setStyle(u"Basic"_s);
 
     QCommandLineParser p;
@@ -178,8 +180,10 @@ int main(int argc, char **argv)
     p.process(app);
 
 #ifdef FUIN_WITH_PORTAL
-    if (p.isSet(portal))
+    if (p.isSet(portal)) {
+        setIcon();
         return runPortal(app);
+    }
 #endif
     platform::Launcher::setTerminal(Config::instance()->terminal(), false);
     QObject::connect(Config::instance(), &Config::terminalChanged, [] { platform::Launcher::setTerminal(Config::instance()->terminal(), true); });
@@ -205,5 +209,7 @@ int main(int argc, char **argv)
                                  {u"revealUrl"_s, revealUrl},
                                  {u"startPreview"_s, p.isSet(preview)}});
     engine.loadFromModule("FuinUi", "Main");
+    if (auto *w = qobject_cast<QQuickWindow *>(QGuiApplication::topLevelWindows().value(0)))
+        QObject::connect(w, &QQuickWindow::afterFrameEnd, &app, setIcon, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
     return app.exec();
 }
