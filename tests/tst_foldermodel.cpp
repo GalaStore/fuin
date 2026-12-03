@@ -443,6 +443,9 @@ private Q_SLOTS:
     // HOME points to a temporary folder and the history is off, so nothing of the user's is listed or written.
     void crumbsAndUp()
     {
+#ifdef Q_OS_WIN
+        QSKIP("POSIX roots and HOME; on Windows the home folder comes from the account, and tst_paths covers drive roots");
+#endif
         QTemporaryDir home;
         QVERIFY(home.isValid());
         QVERIFY(QDir(home.path()).mkpath(u"a/b"_s));

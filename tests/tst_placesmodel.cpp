@@ -33,7 +33,7 @@ private Q_SLOTS:
     {
         QStandardPaths::setTestModeEnabled(true);
         QFile::remove(Config::instance()->configFile());
-        QVERIFY(Config::instance()->configFile().contains(QLatin1String(".qttest")));
+        QVERIFY(Config::instance()->configFile().contains(QLatin1String("qttest")));
     }
 
     void cleanupTestCase() { QFile::remove(Config::instance()->configFile()); }

@@ -790,9 +790,9 @@ void TestInspector::parquetMutatedFooter()
 // Needs DuckDB; tst_inspector_noduckdb runs it with FUIN_DUCKDB_LIBRARY pointing nowhere for the note instead.
 void TestInspector::parquetRows()
 {
-    // A literal glob in the name must not read the decoy that the pattern would match.
-    const QString path = write(u"it's a[1]*.parquet"_s, fixture(u"pyarrow.parquet"_s));
-    write(u"it's a1x.parquet"_s, fixture(u"duckdb.parquet"_s));
+    // A literal glob in the name must not read the decoy that the pattern would match (no * or ?, which Windows forbids).
+    const QString path = write(u"it's a[1].parquet"_s, fixture(u"pyarrow.parquet"_s));
+    write(u"it's a1.parquet"_s, fixture(u"duckdb.parquet"_s));
 
     Inspector::Options lazy;
     lazy.parquetRows = false;
