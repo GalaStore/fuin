@@ -24,19 +24,26 @@ jobs:
           cache: true
           # shortcut: aqtinstall 3.3.0 cannot read the Qt 6.11+ repository layout; back to aqtversion once a release can.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
-      - name: Cache libssh and DuckDB
+      # Restored and saved separately, so the slow OpenSSL build is kept even when a later step fails.
+      - name: Restore libssh and DuckDB
         id: deps
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: deps
           key: windows-deps-${{ hashFiles('.github/scripts/windows-deps.ps1') }}
       - name: Build libssh and fetch DuckDB
         if: steps.deps.outputs.cache-hit != 'true'
         run: .github/scripts/windows-deps.ps1 deps
+      - name: Save libssh and DuckDB
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: deps
+          key: ${{ steps.deps.outputs.cache-primary-key }}
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFUIN_WITH_KIO=OFF -DFUIN_BUILD_TESTS=ON "-DCMAKE_PREFIX_PATH=$PWD/deps"
       - name: Build
-        run: cmake --build build
+        run: cmake --build build -- -k 0
       - name: Tests
         run: |
           $env:PATH = "$PWD\deps\bin;$env:PATH"
