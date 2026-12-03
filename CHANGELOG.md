@@ -35,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Linux keeps KIO's smb worker, and gvfs mounts are local folders already. The Windows and macOS parts are written
   but not compiled yet. The path bar's placeholder shows each platform's examples
   ([#22](https://github.com/GalaStore/fuin/issues/22)).
+- An own history for the *Recent* place in every build, replacing KIO's `recentlyused:/` (and with it the need for
+  `plasma-activities-stats`): files opened and folders visited from Fūin are kept in `recent.json` next to
+  `fuin.conf` (local paths only, the newest 200), merged with the OS's recent documents (`recently-used.xbel` on Linux,
+  the *Recent* folder's shortcuts on Windows, Spotlight's last-used date over 30 days on macOS) and listed natively as
+  `recent:/`, folders and files that no longer exist left out. Names the secret guard flags (`.env`, `id_rsa`, `*.pem`…)
+  are never recorded nor listed. *Ajustes → Places* can turn the history off (nothing is recorded or listed and the
+  place hides) and clear it. The Windows and macOS sources are written but not compiled yet
+  ([#23](https://github.com/GalaStore/fuin/issues/23)).
 
 ### Changed
 

@@ -1164,7 +1164,7 @@ Ajustes: %2</translation>
 <context>
     <name>FileOps</name>
     <message>
-        <location filename="../src/fs/FileOps.cpp" line="+54"/>
+        <location filename="../src/fs/FileOps.cpp" line="+55"/>
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
@@ -1377,7 +1377,7 @@ Ajustes: %2</translation>
         <translation>No se pudo abrir «%1» con %2: %3</translation>
     </message>
     <message>
-        <location line="+54"/>
+        <location line="+56"/>
         <source>No terminal found</source>
         <translation>No se encontró ningún terminal</translation>
     </message>
@@ -1395,7 +1395,7 @@ Ajustes: %2</translation>
 <context>
     <name>FolderModel</name>
     <message>
-        <location filename="../src/fs/FolderModel.cpp" line="+265"/>
+        <location filename="../src/fs/FolderModel.cpp" line="+266"/>
         <location line="+37"/>
         <source>Trash</source>
         <translation>Papelera</translation>
@@ -1408,17 +1408,18 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="-34"/>
+        <location line="+35"/>
         <source>Recent</source>
         <translation>Recientes</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <location line="+46"/>
+        <location line="-31"/>
+        <location line="+50"/>
         <source>Home</source>
         <translation>Inicio</translation>
     </message>
     <message>
-        <location line="-44"/>
+        <location line="-48"/>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -2164,14 +2165,14 @@ Ajustes: %2</translation>
 <context>
     <name>PlacesModel</name>
     <message>
-        <location filename="../src/fs/PlacesModel.cpp" line="+143"/>
+        <location filename="../src/fs/PlacesModel.cpp" line="+144"/>
         <location filename="../qml/Sidebar.qml" line="+41"/>
         <location line="+4"/>
         <source>Other</source>
         <translation>Otros</translation>
     </message>
     <message>
-        <location line="-71"/>
+        <location line="-72"/>
         <source>Places</source>
         <translation>Lugares</translation>
     </message>
@@ -2181,7 +2182,7 @@ Ajustes: %2</translation>
         <translation>Inicio</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+22"/>
         <source>Recent</source>
         <translation>Recientes</translation>
     </message>
@@ -2235,7 +2236,7 @@ Ajustes: %2</translation>
         <translation>Expulsado. Ya puedes retirarlo.</translation>
     </message>
     <message>
-        <location line="-123"/>
+        <location line="-124"/>
         <source>Desktop</source>
         <translation>Escritorio</translation>
     </message>
@@ -2316,6 +2317,21 @@ Ajustes: %2</translation>
         <location line="+2"/>
         <source>Add place</source>
         <translation>Añadir lugar</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Recent</source>
+        <translation>Recientes</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Remember the files you open and the folders you visit, shown with the system&apos;s recent files under «Recent». Secret files are never remembered.</source>
+        <translation>Recordar los archivos que abres y las carpetas que visitas, mostrados con los archivos recientes del sistema en «Recientes». Los archivos secretos nunca se recuerdan.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Clear history</source>
+        <translation>Borrar historial</translation>
     </message>
 </context>
 <context>
@@ -2569,7 +2585,7 @@ Ajustes: %2</translation>
         <translation>sin memoria</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+39"/>
         <source>SFTP is not available on this server: %1</source>
         <translation>SFTP no está disponible en este servidor: %1</translation>
     </message>

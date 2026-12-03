@@ -38,6 +38,7 @@ class Config : public QObject
     Q_PROPERTY(QString shellSettingsFileSetting READ shellSettingsFileSetting WRITE setShellSettingsFileSetting NOTIFY changed)
     Q_PROPERTY(QString shellSettingsFile READ shellSettingsFile NOTIFY changed)
     Q_PROPERTY(bool motionOverridden READ motionOverridden NOTIFY changed)
+    Q_PROPERTY(bool recentEnabled READ recentEnabled WRITE setRecentEnabled NOTIFY changed)
 
 public:
     static Config *instance();
@@ -95,6 +96,11 @@ public:
     // MIME types of files opened from Fūin, most recent first (feeds "Aplicaciones por defecto").
     QStringList openedMimeTypes() const;
     void noteOpenedMimeType(const QString &mimeType);
+
+    // Records opened files and visited folders for the Recent place (platform::Recents), and lists them.
+    bool recentEnabled() const;
+    void setRecentEnabled(bool on);
+    Q_INVOKABLE void clearRecent();
 
     // External, optional files.
     QString colorsFile() const;        // matugen-style JSON palette

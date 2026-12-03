@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "app/Config.h"
+#include "platform/Recents.h"
 
 #include <QDir>
 #include <QFile>
@@ -71,6 +72,24 @@ private Q_SLOTS:
         QVERIFY(c->mcpRoots().isEmpty());
         c->resetToDefault(QStringLiteral("mcp/roots"));
         QCOMPARE(c->mcpRoots(), QStringList{QDir::homePath()});
+    }
+
+    void recentSetting()
+    {
+        Config *c = Config::instance();
+        QVERIFY(c->recentEnabled());
+        QSignalSpy places(c, &Config::placesChanged);
+        c->clearRecent();
+        platform::Recents::add(QStringLiteral("/no/such/a"));
+        c->setRecentEnabled(false);
+        QCOMPARE(places.count(), 1);
+        platform::Recents::add(QStringLiteral("/no/such/b"));
+        QVERIFY(platform::Recents::list().isEmpty());
+        c->setRecentEnabled(true);
+        QCOMPARE(platform::Recents::list(), QStringList{QStringLiteral("/no/such/a")});
+        c->clearRecent();
+        QVERIFY(platform::Recents::list().isEmpty());
+        c->resetToDefault(QStringLiteral("places/recent"));
     }
 
     void themeFilesAndMotion()

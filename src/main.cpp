@@ -2,6 +2,7 @@
 // Fūin — a keyboard-first, AI-aware file manager built on KDE Frameworks KIO and Qt Quick.
 #include "ai/ContextPacker.h"
 #include "ai/McpServer.h"
+#include "ai/SecretGuard.h"
 #include "app/AppInfo.h"
 #include "app/Config.h"
 #include "app/DefaultAppsModel.h"
@@ -13,6 +14,7 @@
 #include "fs/ThumbnailProvider.h"
 #include "ipc/Ipc.h"
 #include "platform/Launcher.h"
+#include "platform/Recents.h"
 #include "platform/RemoteFs.h"
 #include "preview/CodeHighlighter.h"
 #include "preview/Previewer.h"
@@ -171,6 +173,7 @@ int main(int argc, char **argv)
     QApplication::setOrganizationDomain(u"galactuuus.github.io"_s);
     QApplication::setDesktopFileName(u"fuin"_s); // Wayland app_id / X11 class
     QApplication app(argc, argv);
+    platform::Recents::setExcluded(SecretGuard::isSecretName);
 #ifdef FUIN_WITH_PORTAL
     if (portalMode)
         PortalLook::apply(platformTheme);
