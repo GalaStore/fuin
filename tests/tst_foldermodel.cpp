@@ -399,6 +399,46 @@ private Q_SLOTS:
         }
     }
 
+    // HOME and the XDG config folder are temporary, so the user's git excludes play no part.
+    void search()
+    {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const QByteArray oldHome = qgetenv("HOME"), oldConfig = qgetenv("XDG_CONFIG_HOME");
+        qputenv("HOME", QFile::encodeName(home.path()));
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.filePath(u".config"_s)));
+        platform::Recents::setEnabled(false);
+        const auto restore = qScopeGuard([&] {
+            qputenv("HOME", oldHome);
+            oldConfig.isNull() ? qunsetenv("XDG_CONFIG_HOME") : qputenv("XDG_CONFIG_HOME", oldConfig);
+            platform::Recents::setEnabled(true);
+        });
+        const QString root = home.filePath(u"root"_s);
+        QVERIFY(QDir().mkpath(root + u"/.git"_s) && QDir().mkpath(root + u"/sub/deep"_s));
+        for (const QString &name : {u".gitignore"_s, u"one_needle.txt"_s, u"sub/Two_NEEDLE.md"_s, u"sub/deep/three-needle"_s, u".hidden_needle"_s,
+                                    u"ignored_needle.txt"_s, u"other.txt"_s})
+            createFile(root + u'/' + name);
+        QFile ignore(root + u"/.gitignore"_s);
+        QVERIFY(ignore.open(QIODevice::WriteOnly) && ignore.write("ignored*\n") > 0);
+        ignore.close();
+
+        Model m;
+        QVERIFY(m.list(root));
+        const auto found = [&] {
+            QStringList names = m.names();
+            names.sort();
+            return m.searchBusy() ? QStringList{} : names;
+        };
+        m.setSearchQuery(u"needle"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(found(), (QStringList{u"Two_NEEDLE.md"_s, u"one_needle.txt"_s, u"three-needle"_s}), kTimeout);
+        m.setShowHidden(true);
+        QTRY_COMPARE_WITH_TIMEOUT(found(), (QStringList{u".hidden_needle"_s, u"Two_NEEDLE.md"_s, u"one_needle.txt"_s, u"three-needle"_s}), kTimeout);
+        m.setSearchQuery(u"*.MD"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(found(), QStringList{u"Two_NEEDLE.md"_s}, kTimeout);
+        m.setSearchQuery({});
+        QCOMPARE(m.rowCount(), 7);
+    }
+
     // HOME points to a temporary folder and the history is off, so nothing of the user's is listed or written.
     void crumbsAndUp()
     {

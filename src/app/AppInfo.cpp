@@ -22,8 +22,6 @@ QString AppInfo::executable() const
     const QString onPath = QStandardPaths::findExecutable(QStringLiteral("fuin"));
     return onPath.isEmpty() ? QCoreApplication::applicationFilePath() : QStringLiteral("fuin");
 }
-bool AppInfo::hasFd() const { return has("fd"); }
-bool AppInfo::hasRipgrep() const { return has("rg"); }
 bool AppInfo::hasDuckdb() const { return has("duckdb"); }
 bool AppInfo::hasOllama() const { return has("ollama"); }
 bool AppInfo::hasClaude() const { return has("claude"); }

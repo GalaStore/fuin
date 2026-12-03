@@ -22,7 +22,7 @@ target_compile_definitions(tst_dragdrop PRIVATE QT_NO_KEYWORDS FUIN_DRAGDROP_QML
 add_test(NAME tst_dragdrop COMMAND tst_dragdrop)
 set_tests_properties(tst_dragdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-add_library(fuin_core STATIC ${S}/fs/FileKind.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
+add_library(fuin_core STATIC ${S}/fs/FileKind.cpp ${S}/fs/Search.cpp ${S}/app/Config.cpp ${S}/ai/SecretGuard.cpp)
 target_include_directories(fuin_core PUBLIC ${S})
 target_compile_definitions(fuin_core PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_core PUBLIC ${FUIN_WARNING_FLAGS})
@@ -99,7 +99,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_library(fuin_foldermodel STATIC ${S}/fs/FolderModel.cpp)
-target_link_libraries(fuin_foldermodel PUBLIC fuin_core Qt6::Concurrent)
+target_link_libraries(fuin_foldermodel PUBLIC fuin_core)
 
 add_executable(tst_foldermodel tst_foldermodel.cpp)
 target_link_libraries(tst_foldermodel PRIVATE fuin_foldermodel Qt6::Test)
@@ -113,6 +113,17 @@ set_tests_properties(bench_foldermodel PROPERTIES LABELS bench)
 add_executable(tst_secretguard tst_secretguard.cpp)
 target_link_libraries(tst_secretguard PRIVATE fuin_core Qt6::Test)
 add_test(NAME tst_secretguard COMMAND tst_secretguard)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(tst_search tst_search.cpp)
+    target_link_libraries(tst_search PRIVATE fuin_core Qt6::Test)
+    add_test(NAME tst_search COMMAND tst_search)
+
+    add_executable(bench_search bench_search.cpp)
+    target_link_libraries(bench_search PRIVATE fuin_core)
+    add_test(NAME bench_search COMMAND bench_search)
+    set_tests_properties(bench_search PROPERTIES LABELS bench SKIP_RETURN_CODE 77 TIMEOUT 600)
+endif()
 
 add_executable(tst_config tst_config.cpp)
 target_link_libraries(tst_config PRIVATE fuin_core Qt6::Test)

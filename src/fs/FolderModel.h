@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // One browsing location: platform::DirLister listing with live updates, history, selection,
-// filter-as-you-type, recursive search (fd) and git badges.
+// filter-as-you-type, recursive search and git badges.
 #pragma once
 
 #include "../platform/DirLister.h"
+#include "Search.h"
 
 #include <QAbstractListModel>
 #include <QCollator>
 #include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QPointer>
 #include <QProcess>
@@ -201,7 +203,7 @@ private:
     QString m_filter;
     QString m_query;
     bool m_searchBusy = false;
-    QPointer<QProcess> m_search;
+    QFutureWatcher<Search::Hit> m_search;
     QTimer m_searchDebounce;
     QList<FolderEntry> m_results;
 
