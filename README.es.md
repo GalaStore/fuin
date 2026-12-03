@@ -15,7 +15,7 @@ aquí, tus ficheros.
 
 - **Gestión de archivos con KIO**: pestañas, vista dividida (F3) con copiar/mover al otro panel (F5/F6),
   cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado, cualquier URL de KIO
-  (`sftp://` a través de libssh en cualquier compilación, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (UDisks2 en Linux), miniaturas,
+  (`sftp://` a través de libssh en cualquier compilación, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (UDisks2 en Linux), miniaturas nativas (caché de freedesktop.org, prioridad a lo visible; vídeo y PDF con `ffmpegthumbnailer` y `evince` o `papers`),
   copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; `sftp://` va por libssh; las demás URL remotas siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
@@ -39,7 +39,7 @@ aquí, tus ficheros.
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
-sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats  # opcional
+sudo pacman -S --needed arrow fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats  # opcional
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build
 ```
