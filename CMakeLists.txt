@@ -102,7 +102,7 @@ target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6:
 add_executable(fuin
   src/main.cpp
   src/app/Config.cpp src/app/Theme.cpp src/app/AppInfo.cpp src/app/DefaultAppsModel.cpp src/app/IconProvider.cpp
-  src/fs/FileKind.cpp src/fs/FolderModel.cpp src/fs/FileOps.cpp src/fs/PlacesModel.cpp src/fs/ThumbnailProvider.cpp
+  src/fs/FileKind.cpp src/fs/FolderModel.cpp src/fs/FileOps.cpp src/fs/PlacesModel.cpp src/fs/Search.cpp src/fs/ThumbnailProvider.cpp
   src/preview/Inspector.cpp src/preview/Parquet.cpp src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
   src/ai/SecretGuard.cpp src/ai/ContextPacker.cpp src/ai/McpServer.cpp
   src/ipc/Ipc.cpp
