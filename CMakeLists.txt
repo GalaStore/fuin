@@ -33,24 +33,25 @@ endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
-  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp)
+  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp)
 if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp
-    src/platform/win/Smb.cpp)
+    src/platform/win/Smb.cpp src/platform/win/Recents.cpp)
   target_link_libraries(fuin_platform PRIVATE mpr)
 elseif(APPLE)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
-    src/platform/mac/Smb.cpp)
+    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp)
   target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp)
+  target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
+    src/platform/linux/Recents.cpp)
 endif()
 target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
 target_sources(fuin_platform PRIVATE src/platform/FileEntry.h src/platform/DirLister.h src/platform/DirListerBackend.h
-  src/platform/RemoteFs.h src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/TrashBackend.h src/platform/Clipboard.h src/platform/Launcher.h
+  src/platform/RemoteFs.h src/platform/Recents.h src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/TrashBackend.h src/platform/Clipboard.h src/platform/Launcher.h
   src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
 if(FUIN_WITH_SFTP)
   find_package(libssh 0.11 CONFIG QUIET)

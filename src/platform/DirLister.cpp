@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DirLister.h"
 #include "DirListerBackend.h"
+#include "Recents.h"
 #include "RemoteFs.h"
 #include "TrashBackend.h"
 
@@ -17,6 +18,11 @@ struct DirLister::Job {
 };
 
 namespace {
+
+bool isRecent(const QUrl &url)
+{
+    return url.scheme() == QLatin1String("recent");
+}
 
 bool sameState(const FileEntry &a, const FileEntry &b)
 {
@@ -73,7 +79,7 @@ void DirLister::open(const QUrl &url)
     m_watched.clear();
     m_remote.clear();
 #ifdef FUIN_WITH_KIO
-    const bool native = url.isLocalFile() || RemoteFs::handles(url);
+    const bool native = url.isLocalFile() || RemoteFs::handles(url) || isRecent(url);
     kioOpen(m_kio, native ? QUrl() : url);
     if (!native)
         return;
@@ -92,7 +98,7 @@ void DirLister::open(const QUrl &url)
 void DirLister::update(const QUrl &url)
 {
 #ifdef FUIN_WITH_KIO
-    if (!url.isLocalFile() && !RemoteFs::handles(url))
+    if (!url.isLocalFile() && !RemoteFs::handles(url) && !isRecent(url))
         return kioUpdate(m_kio, url);
 #endif
     stop();
@@ -145,8 +151,8 @@ void DirLister::finishJob()
 
 void DirLister::list(const QUrl &url)
 {
-    if (url.scheme() == QLatin1String("trash"))
-        return listTrashView();
+    if (url.scheme() == QLatin1String("trash") || isRecent(url))
+        return listView(isRecent(url));
 #if !defined(FUIN_WITH_KIO) && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
     if (url.scheme() == QLatin1String("smb"))
         return mountShare(url);
@@ -242,17 +248,25 @@ void DirLister::list(const QUrl &url)
     });
 }
 
-// shortcut: relists the whole trash, unwatched, as a fresh listing (the selection goes); diff by URL and watch the trash
-// folders once the app shows the native trash view.
-void DirLister::listTrashView()
+// shortcut: relists the whole trash or history, unwatched, as a fresh listing (the selection goes); diff by URL and
+// watch the trash folders once the app shows the native trash view.
+void DirLister::listView(bool recent)
 {
     auto job = std::make_shared<Job>();
     job->owner = this;
     m_job = job;
     Q_EMIT started();
-    QThreadPool::globalInstance()->start([job] {
+    QThreadPool::globalInstance()->start([job, recent] {
         QList<FileEntry> items;
-        listTrash(trashDirs(), job->canceled, [&](FileEntry &&e) { items.append(std::move(e)); });
+        if (recent) {
+            for (const QString &path : Recents::list()) {
+                const QFileInfo fi(path);
+                if (FileEntry e; !job->canceled && statLocalEntry(fi.path(), fi.fileName(), e))
+                    items.append(std::move(e));
+            }
+        } else {
+            listTrash(trashDirs(), job->canceled, [&](FileEntry &&e) { items.append(std::move(e)); });
+        }
         post(job, [items = std::move(items)](DirLister *q) {
             q->finishJob();
             Q_EMIT q->cleared();

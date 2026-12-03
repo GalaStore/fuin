@@ -46,6 +46,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(tst_dirlister_watchlimit PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+add_executable(tst_recents tst_recents.cpp)
+target_link_libraries(tst_recents PRIVATE fuin_platform Qt6::Test)
+add_test(NAME tst_recents COMMAND tst_recents)
+
 add_executable(tst_filejobs tst_filejobs.cpp)
 target_link_libraries(tst_filejobs PRIVATE fuin_platform Qt6::Test)
 add_test(NAME tst_filejobs COMMAND tst_filejobs)
