@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "../DirListerBackend.h"
+#include "../Paths.h"
 
-#include <QDir>
 #include <QWinEventNotifier>
 
 #include <windows.h>
@@ -33,7 +33,7 @@ FileEntry toEntry(const WIN32_FIND_DATAW &fd, const QString &base)
 HANDLE findFirst(const QString &pattern, WIN32_FIND_DATAW &fd)
 {
     // Basic info skips the 8.3 names, and the large fetch asks for big batches: everything comes without a stat per file.
-    const QString native = QDir::toNativeSeparators(pattern);
+    const QString native = paths::toLongPath(pattern);
     return FindFirstFileExW(reinterpret_cast<const wchar_t *>(native.utf16()), FindExInfoBasic, &fd,
                             FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
 }
@@ -159,7 +159,7 @@ bool statLocalEntry(const QString &path, const QString &name, FileEntry &e)
 
 std::unique_ptr<DirWatch> watchLocalDir(const QString &path, std::function<void()> ready)
 {
-    const QString native = QDir::toNativeSeparators(path);
+    const QString native = paths::toLongPath(path);
     const HANDLE dir = CreateFileW(reinterpret_cast<const wchar_t *>(native.utf16()), FILE_LIST_DIRECTORY,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                                    FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);

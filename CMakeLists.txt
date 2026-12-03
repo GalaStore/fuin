@@ -107,6 +107,9 @@ add_executable(fuin
   src/ai/SecretGuard.cpp src/ai/ContextPacker.cpp src/ai/McpServer.cpp
   src/ipc/Ipc.cpp
 )
+if(WIN32)
+  target_sources(fuin PRIVATE src/app/fuin.manifest)
+endif()
 target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
 target_compile_options(fuin PRIVATE ${FUIN_WARNING_FLAGS})
 target_link_libraries(fuin PRIVATE fuin_platform
