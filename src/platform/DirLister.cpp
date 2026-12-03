@@ -147,6 +147,10 @@ void DirLister::list(const QUrl &url)
 {
     if (url.scheme() == QLatin1String("trash"))
         return listTrashView();
+#if !defined(FUIN_WITH_KIO) && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
+    if (url.scheme() == QLatin1String("smb"))
+        return mountShare(url);
+#endif
     if (!url.isLocalFile() && !RemoteFs::handles(url)) {
         Q_EMIT failed(url.toDisplayString() + QStringLiteral(": not a local folder"));
         return;
@@ -258,6 +262,28 @@ void DirLister::listTrashView()
         });
     });
 }
+
+#if !defined(FUIN_WITH_KIO) && (defined(Q_OS_WIN) || defined(Q_OS_MACOS))
+// The OS connects or mounts the share, asking for credentials its own way; the folder then opens where it is mounted.
+void DirLister::mountShare(const QUrl &url)
+{
+    auto job = std::make_shared<Job>();
+    job->owner = this;
+    m_job = job;
+    Q_EMIT started();
+    QThreadPool::globalInstance()->start([job, url] {
+        QString error;
+        const QUrl local = mountSmb(url, error);
+        post(job, [url, local, error](DirLister *q) {
+            q->finishJob();
+            if (local.isEmpty())
+                return Q_EMIT q->failed(url.toDisplayString() + QStringLiteral(": ") + error);
+            Q_EMIT q->redirected(local);
+            q->open(local);
+        });
+    });
+}
+#endif
 
 void DirLister::applyChanges()
 {

@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   180 ms through KIO's sftp worker and `KCoreDirLister` (10 000: 45 ms instead of 63 ms; an empty folder: 27 ms
   instead of 40 ms). The preview downloads files up to 32 MiB into a temporary folder kept for the session, and
   counts the items of a remote folder ([#22](https://github.com/GalaStore/fuin/issues/22)).
+- `smb://` through each OS: on Windows the share is connected with `WNetAddConnection2` (Windows asks for credentials
+  when needed) and opened as `\\server\share`; on macOS NetFS mounts it under `/Volumes`, asking in its own dialog.
+  Linux keeps KIO's smb worker, and gvfs mounts are local folders already. The Windows and macOS parts are written
+  but not compiled yet. The path bar's placeholder shows each platform's examples
+  ([#22](https://github.com/GalaStore/fuin/issues/22)).
 
 ### Changed
 

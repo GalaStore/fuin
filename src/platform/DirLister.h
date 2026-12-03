@@ -24,7 +24,7 @@ public:
     // Every item is reported, hidden ones included, so toggling hidden files needs no relisting.
     // A local folder is then watched: changes from other programs arrive as the signals below, without update().
     // Remote folders RemoteFs serves are listed natively too, unwatched. trash:/ lists the native trash in builds
-    // without KIO.
+    // without KIO; smb:// redirects to where the OS mounts the share on Windows and macOS.
     void open(const QUrl &url);
     void update(const QUrl &url);
 
@@ -47,6 +47,7 @@ private:
     struct Job;
     void list(const QUrl &url);
     void listTrashView();
+    void mountShare(const QUrl &url);
     void stop();
     void watch();
     void finishJob();

@@ -35,10 +35,13 @@ endif()
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
   src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp)
 if(WIN32)
-  target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp)
+  target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp
+    src/platform/win/Smb.cpp)
+  target_link_libraries(fuin_platform PRIVATE mpr)
 elseif(APPLE)
-  target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp)
-  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices")
+  target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
+    src/platform/mac/Smb.cpp)
+  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp)
 endif()
