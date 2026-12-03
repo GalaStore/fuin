@@ -40,6 +40,7 @@
   and land in the same undo history as the user's own actions.
 - **Theme** exposes 30 Material 3 roles as properties. It reads an optional matugen-style JSON (path configurable),
   watches the file and its directory (atomic renames), and cross-fades colours over 600 ms.
+- **Parquet previews** read the file footer in house (Thrift compact `FileMetaData`: schema, row groups, codecs, exact column statistics). First rows come from DuckDB's C API, loaded at run time only when asked (`libduckdb` or `FUIN_DUCKDB_LIBRARY`); without DuckDB the metadata still shows. Fūin does not link Arrow or DuckDB, so it no longer needs a rebuild when Arch bumps Arrow's soname. The `FUIN_WITH_PARQUET` option is gone.
 
 ## AI features — evaluated
 

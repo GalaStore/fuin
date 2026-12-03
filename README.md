@@ -28,7 +28,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 **Previews**
 - Code with syntax highlighting (KSyntaxHighlighting), Markdown rendered, images, video/PDF posters.
 - **Tables**: CSV/TSV (delimiter sniffing), JSON, JSONL and **Parquet** — schema, row count, nulls, min/max
-  (exact from the Parquet footer, no data scan), and the first rows. *Copy SQL*, *Open in DuckDB*, *Copy schema*.
+  (exact from an in-house footer reader, no data scan and no Apache Arrow). The first rows come from DuckDB, loaded at run time only when you open the *Data* tab (or when MCP/`--context` asks for samples); without DuckDB the schema still shows, with a note. *Copy SQL*, *Open in DuckDB*, *Copy schema*.
 - **ML models**: safetensors, GGUF (v2/v3: architecture, context length, quantization, tensors) and ONNX headers —
   parameter counts and dtypes without loading weights. Hugging Face cache and Ollama models appear in the sidebar.
 - Folders: item counts, project type detection (Python, Node, Rust, dbt, Airflow, CMake…), README rendered.
@@ -58,7 +58,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
 # optional but recommended
-sudo pacman -S --needed arrow fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats
+sudo pacman -S --needed fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats
 ```
 
 Then either build the package (`cd packaging && makepkg -si`, which builds the latest release) or build from source:
@@ -67,7 +67,7 @@ Then either build the package (`cd packaging && makepkg -si`, which builds the l
 
 Requirements: CMake ≥ 3.22, a C++20 compiler, Qt ≥ 6.6 (Core, Gui, Widgets, Qml, Quick, QuickControls2,
 Concurrent, Network, Svg), KDE Frameworks 6 (KIO, CoreAddons; SyntaxHighlighting optional). Drives use UDisks2 on Linux (no direct Solid or KService dependency).
-Optional: Apache Arrow/Parquet C++ for Parquet previews, and libssh ≥ 0.11 for `sftp://` (the build continues without it). The icon font is bundled.
+Optional: libssh ≥ 0.11 for `sftp://` (the build continues without it), and `duckdb` at run time for the first rows of a Parquet preview (the schema still shows without it). The icon font is bundled. Parquet metadata is read in house; Apache Arrow is not a dependency, and the `FUIN_WITH_PARQUET` option is gone.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
@@ -77,17 +77,13 @@ cmake --install build
 
 | CMake option | Default | Effect |
 |---|---|---|
-| `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
 | `FUIN_WITH_SFTP` | `ON` | `sftp://` through libssh if libssh ≥ 0.11 is found; without it, or with `-DFUIN_WITH_SFTP=OFF`, SFTP is left out |
 | `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
-> **Arch Linux and Arrow updates:** Fūin links against Apache Arrow/Parquet, whose soname changes with every major
-> release (e.g. `libarrow.so.2500` → `libarrow.so.2600`). After such a `pacman -Syu` the binary fails with
-> *"cannot open shared object file"* — rebuild and reinstall (the three commands above, or `makepkg -si` for the
-> package). Build with `-DFUIN_WITH_PARQUET=OFF` if you prefer not to depend on Arrow.
+> **Arch Linux:** Fūin no longer links Apache Arrow, so a system update that bumps Arrow's soname does not require a rebuild. Install `duckdb` if you want the first rows of a Parquet preview; the schema and statistics still show without it.
 
 ### Tests
 
@@ -214,13 +210,13 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, KFileItem,
-Arrow, all behind the platform layer; local folders are listed, watched, copied and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+all behind the platform layer; local folders are listed, watched, copied and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs; Parquet footers are read in house, with optional DuckDB at run time for the first rows), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
 src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; Paths (POSIX and Windows roots, breadcrumbs and name rules); native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps, thumbnails and SFTP (libssh) backends per OS, other backends in src/platform/kio
-src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
+src/preview  Inspector (CSV/JSON, in-house Parquet footer, optional DuckDB rows, safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)
 qml/         the interface
