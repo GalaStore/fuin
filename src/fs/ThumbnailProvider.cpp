@@ -2,10 +2,8 @@
 #include "ThumbnailProvider.h"
 #include "../platform/Thumbnailer.h"
 
-#include <QCoreApplication>
 #include <QImage>
 #include <QMutex>
-#include <QPointer>
 #include <QQuickTextureFactory>
 #include <QUrl>
 
@@ -14,21 +12,9 @@ class ThumbResponse : public QQuickImageResponse
 {
 public:
     ThumbResponse(const QUrl &url, const QSize &size)
+        : m_future(platform::Thumbnailer::request(url, size.isValid() && !size.isEmpty() ? size : QSize(256, 256)))
     {
-        QPointer<ThumbResponse> self(this);
-        // Thumbnail jobs live in the GUI thread.
-        QMetaObject::invokeMethod(
-            QCoreApplication::instance(),
-            [self, url, size] {
-                if (!self)
-                    return;
-                self->m_job = platform::Thumbnailer::request(url, size.isValid() && !size.isEmpty() ? size : QSize(256, 256),
-                                                             [self](const QImage &img) {
-                                                                 if (self)
-                                                                     self->finish(img);
-                                                             });
-            },
-            Qt::QueuedConnection);
+        m_future.then(this, [this](const QImage &img) { finish(img); });
     }
 
     void finish(const QImage &img)
@@ -55,21 +41,15 @@ public:
         return m_image.isNull() ? QStringLiteral("no thumbnail") : QString();
     }
 
+    // The view destroys the delegates scrolled away, which cancels their requests that have not started.
     void cancel() override
     {
-        QPointer<platform::Job> job = m_job;
-        QMetaObject::invokeMethod(
-            QCoreApplication::instance(),
-            [job] {
-                if (job)
-                    job->cancel();
-            },
-            Qt::QueuedConnection);
+        m_future.cancel();
+        finish(QImage());
     }
 
-    QPointer<platform::Job> m_job;
-
 private:
+    QFuture<QImage> m_future;
     mutable QMutex m_mutex;
     QImage m_image;
     bool m_done = false;

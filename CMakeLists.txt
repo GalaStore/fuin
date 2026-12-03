@@ -33,28 +33,35 @@ endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
-  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp src/platform/Volumes.cpp)
+  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp src/platform/Volumes.cpp
+  src/platform/Thumbnailer.cpp)
 if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp
-    src/platform/win/Smb.cpp src/platform/win/Recents.cpp src/platform/win/Volumes.cpp src/platform/win/DefaultApps.cpp)
+    src/platform/win/Smb.cpp src/platform/win/Recents.cpp src/platform/win/Volumes.cpp src/platform/win/DefaultApps.cpp
+    src/platform/win/Thumbnailer.cpp)
   target_link_libraries(fuin_platform PRIVATE mpr shell32 shlwapi ole32 uuid)
 elseif(APPLE)
+  enable_language(OBJCXX)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
-    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp src/platform/mac/DefaultApps.cpp)
-  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration")
+    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp src/platform/mac/DefaultApps.cpp
+    src/platform/mac/Thumbnailer.mm)
+  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration"
+    "-framework Foundation" "-framework QuickLookThumbnailing")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
-    src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp src/platform/linux/DefaultApps.cpp)
+    src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp src/platform/linux/DefaultApps.cpp
+    src/platform/linux/Thumbnailer.cpp)
   find_package(Qt6 REQUIRED COMPONENTS DBus)
   target_link_libraries(fuin_platform PRIVATE Qt6::DBus)
 endif()
 target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
+target_compile_definitions(fuin_platform PRIVATE FUIN_VERSION="${PROJECT_VERSION}")
 target_compile_options(fuin_platform PRIVATE ${FUIN_WARNING_FLAGS})
-target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui)
+target_link_libraries(fuin_platform PUBLIC Qt6::Core Qt6::Gui PRIVATE Qt6::Concurrent)
 target_sources(fuin_platform PRIVATE src/platform/FileEntry.h src/platform/DirLister.h src/platform/DirListerBackend.h
   src/platform/RemoteFs.h src/platform/Recents.h src/platform/DirWatch.h src/platform/FileJobRunner.h src/platform/FileJobsBackend.h src/platform/Trash.h src/platform/TrashBackend.h src/platform/Clipboard.h src/platform/Launcher.h
-  src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h)
+  src/platform/DefaultApps.h src/platform/Volumes.h src/platform/Thumbnailer.h src/platform/ThumbnailerBackend.h)
 if(FUIN_WITH_SFTP)
   find_package(libssh 0.11 CONFIG QUIET)
   if(libssh_FOUND)
@@ -68,8 +75,8 @@ if(FUIN_WITH_SFTP)
 endif()
 
 if(NOT FUIN_WITH_KIO)
-  # shortcut: the app still needs KIO until the native backends land (#19-#26); only the platform layer and the tests
-  # that do not need the app build.
+  # shortcut: the app still needs KIO for Clipboard and Launcher::open/openWithDialog, which have no native backends yet;
+  # only the platform layer and the tests that do not need the app build.
   message(STATUS "FUIN_WITH_KIO=OFF: building the platform layer and tests only")
   if(FUIN_BUILD_TESTS)
     enable_testing()
@@ -89,8 +96,7 @@ find_package(KF6Config 6.0 REQUIRED)
 target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
 target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
-  src/platform/kio/Launcher.cpp
-  src/platform/kio/Thumbnailer.cpp)
+  src/platform/kio/Launcher.cpp)
 target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::ConfigCore)
 
 add_executable(fuin

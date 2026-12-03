@@ -77,6 +77,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(tst_thumbnailer tst_thumbnailer.cpp)
+    target_link_libraries(tst_thumbnailer PRIVATE fuin_platform Qt6::Test)
+    target_compile_definitions(tst_thumbnailer PRIVATE FUIN_VERSION="${PROJECT_VERSION}")
+    add_test(NAME tst_thumbnailer COMMAND tst_thumbnailer)
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(tst_defaultapps tst_defaultapps.cpp)
     target_link_libraries(tst_defaultapps PRIVATE fuin_platform Qt6::Test)
     add_test(NAME tst_defaultapps COMMAND tst_defaultapps)
@@ -135,7 +142,7 @@ add_test(NAME tst_inspector COMMAND tst_inspector)
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)
 set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First public release\\.\n")
 
-# These need the app, which only builds with KIO until #19-#26.
+# These need the app, which only builds with KIO until Clipboard and Launcher have native backends.
 if(NOT FUIN_WITH_KIO)
     return()
 endif()
