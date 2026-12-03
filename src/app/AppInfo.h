@@ -9,8 +9,6 @@ class AppInfo : public QObject
     Q_OBJECT
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString executable READ executable CONSTANT)
-    Q_PROPERTY(bool hasFd READ hasFd CONSTANT)
-    Q_PROPERTY(bool hasRipgrep READ hasRipgrep CONSTANT)
     Q_PROPERTY(bool hasDuckdb READ hasDuckdb CONSTANT)
     Q_PROPERTY(bool hasOllama READ hasOllama CONSTANT)
     Q_PROPERTY(bool hasClaude READ hasClaude CONSTANT)
@@ -21,8 +19,6 @@ public:
     using QObject::QObject;
     QString version() const;
     QString executable() const;
-    bool hasFd() const;
-    bool hasRipgrep() const;
     bool hasDuckdb() const;
     bool hasOllama() const;
     bool hasClaude() const;
