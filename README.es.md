@@ -59,7 +59,7 @@ dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
 
 `FUIN_WITH_SFTP` (activada por defecto) añade `sftp://` si encuentra libssh 0.11 o posterior; `-DFUIN_WITH_SFTP=OFF` lo deja fuera.
 
-`FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` se sigue compilando el `fuin` de línea de comandos (`--version`, `--mcp`, `--context`); la interfaz (`fuin-gui`) sigue necesitando KIO hasta que lleguen el resto de backends nativos.
+`FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` se sigue compilando el `fuin` de línea de comandos. En Windows también se compila `fuin-gui` (portapapeles de Qt y `ShellExecuteExW`). En Linux y macOS, sin KIO, la interfaz sigue sin construirse, porque no hay `Launcher::open`. Un job de CI **Windows (MSVC, Qt 6)** en `windows-latest` (`.github/workflows/windows.yml`) construye `fuin.exe` y `fuin-gui.exe` y publica el artefacto `fuin-windows-x64`. Las dependencias se preparan con `pwsh .github/scripts/windows-deps.ps1 deps` (detalles en [CONTRIBUTING.md](CONTRIBUTING.md)). El artefacto aún no se ha arrancado en un Windows 10/11 limpio.
 
 `FUIN_BUILD_TESTS` está desactivada por defecto y los tests nunca se instalan. Sin bus de sesión D-Bus se omite el
 test de renombrado.
@@ -75,7 +75,7 @@ claude mcp add --scope user fuin -- fuin --mcp   # conectar Claude Code
 
 `fuin` es un comando pequeño que solo enlaza Qt Core: responde él mismo a `--version`, `--mcp` y `--context` (unos 1,7 ms y 11 MiB en `--version`) y arranca `fuin-gui` para todo lo demás, incluido `--portal` (`execv` en Linux; `QProcess::startDetached` en Windows). En Linux, `fuin-gui` se instala en `libexec/fuin/`; en Windows, `fuin-gui.exe` es un programa de interfaz que se instala junto al `fuin.exe` de consola. Hay que instalar los dos.
 
-En Windows, los clientes MCP deben arrancar el programa de consola `fuin.exe`, no `fuin-gui.exe`. Las compilaciones de Windows aún no están comprobadas ni publicadas (véase [#32](https://github.com/GalaStore/fuin/issues/32)). Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) y Cursor (`.cursor\mcp.json`):
+En Windows, los clientes MCP deben arrancar el programa de consola `fuin.exe`, no `fuin-gui.exe`. Un job de CI ya construye ambos ejecutables; aún no hay una versión publicada, y no se han arrancado en un Windows 10/11 limpio. Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) y Cursor (`.cursor\mcp.json`):
 
 ```json
 { "mcpServers": { "fuin": { "command": "fuin.exe", "args": ["--mcp"] } } }

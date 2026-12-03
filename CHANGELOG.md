@@ -32,8 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts the items of a remote folder ([#22](https://github.com/GalaStore/fuin/issues/22)).
 - `smb://` through each OS: on Windows the share is connected with `WNetAddConnection2` (Windows asks for credentials
   when needed) and opened as `\\server\share`; on macOS NetFS mounts it under `/Volumes`, asking in its own dialog.
-  Linux keeps KIO's smb worker, and gvfs mounts are local folders already. The Windows and macOS parts are written
-  but not compiled yet. The path bar's placeholder shows each platform's examples
+  Linux keeps KIO's smb worker, and gvfs mounts are local folders already. The Windows parts now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS parts are written but not compiled yet. The path bar's placeholder shows each platform's examples
   ([#22](https://github.com/GalaStore/fuin/issues/22)).
 - An own history for the *Recent* place in every build, replacing KIO's `recentlyused:/` (and with it the need for
   `plasma-activities-stats`): files opened and folders visited from Fūin are kept in `recent.json` next to
@@ -41,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the *Recent* folder's shortcuts on Windows, Spotlight's last-used date over 30 days on macOS) and listed natively as
   `recent:/`, folders and files that no longer exist left out. Names the secret guard flags (`.env`, `id_rsa`, `*.pem`…)
   are never recorded nor listed. *Ajustes → Places* can turn the history off (nothing is recorded or listed and the
-  place hides) and clear it. The Windows and macOS sources are written but not compiled yet
+  place hides) and clear it. The Windows sources now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS sources are written but not compiled yet
   ([#23](https://github.com/GalaStore/fuin/issues/23)).
 - Drives in the sidebar come from each OS in every build instead of Solid, which Fūin no longer uses directly (KIO
   builds still pull it in through KIO). On Linux UDisks2 over D-Bus lists every file system, mounted or not, shows a
@@ -51,8 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   UDisks2 is not running. On Windows each drive letter is a drive, `WM_DEVICECHANGE` shows plugging in and out and the
   shell's *Eject* verb ejects; on macOS DiskArbitration reports disks coming and going and unmounts and ejects them as
   Finder does. Free-space bars, places and bookmarks (kept in `fuin.conf`) are unchanged. `tst_volumes` covers
-  listing, hot-plugging, mounting and ejecting against a fake UDisks2 on the test's private bus. The Windows and macOS
-  sources are written but not compiled yet ([#24](https://github.com/GalaStore/fuin/issues/24)).
+  listing, hot-plugging, mounting and ejecting against a fake UDisks2 on the test's private bus. The Windows sources now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS sources are written but not compiled yet ([#24](https://github.com/GalaStore/fuin/issues/24)).
 - Default applications and *Open with* from each OS in every build instead of KService and `KApplicationTrader`,
   which Fūin no longer uses directly (KIO builds still pull KService in through KIO). On Linux Fūin reads the XDG MIME
   applications spec itself: the `.desktop` files in `$XDG_DATA_HOME/applications` and each `$XDG_DATA_DIRS/applications`
@@ -68,8 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SHAssocEnumHandlers` and open the files through `IAssocHandler::Invoke`; Windows lets only the user change a
   default, so choosing one opens the system's *Open with* dialog, as *Ajustes* explains. On macOS LaunchServices lists,
   opens with and sets the default by UTI. `tst_defaultapps` covers the lookup order, writing defaults, added and
-  removed associations, listing and launching against fake `.desktop` files in a temporary `HOME`. The Windows and
-  macOS sources are written but not compiled yet ([#25](https://github.com/GalaStore/fuin/issues/25)).
+  removed associations, listing and launching against fake `.desktop` files in a temporary `HOME`. The Windows sources now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS sources are written but not compiled yet ([#25](https://github.com/GalaStore/fuin/issues/25)).
 - Thumbnails are made natively in every build instead of by KIO's thumbnailers. On Linux Fūin follows the
   freedesktop.org thumbnail managing standard: thumbnails go to `$XDG_CACHE_HOME/thumbnails/{normal,large,x-large,
   xx-large}` named after the MD5 of the file's URI, with `Thumb::URI` and `Thumb::MTime`, written atomically and
@@ -84,16 +81,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scrolled away are dropped before they start. Items in the trash are thumbnailed from their file and `sftp://`
   files up to 16 MiB from a temporary copy. `bench_thumbnails` flings through 5 000 photos of 1024×768: the UI thread
   spends at most 2 ms a frame on thumbnails, the last screen is ready 16 ms after the fling stops (240 ms on two
-  cores, where making all 5 000 takes 13 s), and all 5 000 come from the disk cache in 220 ms. The Windows and macOS
-  sources are written but not compiled yet ([#26](https://github.com/GalaStore/fuin/issues/26)).
+  cores, where making all 5 000 takes 13 s), and all 5 000 come from the disk cache in 220 ms. The Windows sources now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS sources are written but not compiled yet ([#26](https://github.com/GalaStore/fuin/issues/26)).
 - Windows paths and file names: `C:\`, other drives and `\\server\share` are roots in the breadcrumbs, *Up*, tab
   titles and the path bar (typing `D:` opens the drive's root), and paths in the UI use the OS's separators. The native
   lister, watcher and file engine use `\\?\` paths on Windows, so folders past 260 characters work, and the
   executable is long path aware. Names are checked with the rules of the running OS before creating or renaming: on
   Windows also `\ : * ? " < > |`, control characters, a trailing dot or space and reserved names (`CON`, `PRN`, `AUX`,
   `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension). The rules live in `src/platform/Paths.cpp` as pure
-  string logic, and `tst_paths` checks the POSIX and the Windows rules on every OS. The Windows parts are written but
-  not compiled yet ([#27](https://github.com/GalaStore/fuin/issues/27)).
+  string logic, and `tst_paths` checks the POSIX and the Windows rules on every OS. The Windows parts now compile in the Windows CI job ([#27](https://github.com/GalaStore/fuin/issues/27), [#32](https://github.com/GalaStore/fuin/issues/32)).
 
 - `bench_startup` (label `bench`) times `fuin --version` and `fuin --mcp`, counts the libraries `fuin` links, and opens
   the GUI offscreen on a small folder with `HOME` and the XDG folders in a temporary folder: time to the first frame
@@ -130,8 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdin and stdout are binary (no CRLF translation, no Ctrl+Z end of file), the console shows UTF-8 while `fuin`
   runs, and both executables ask for UTF-8 as their code page (Windows 10 1903 on), so non-ASCII file names
   round-trip through MCP and `--context`. The settings' MCP snippets name `fuin.exe`, not the GUI. The smoke tests
-  check names with accents, CJK and an emoji on every OS. The Windows parts are written but not compiled yet
-  ([#31](https://github.com/GalaStore/fuin/issues/31)).
+  check names with accents, CJK and an emoji on every OS. The Windows parts now compile in the Windows CI job ([#31](https://github.com/GalaStore/fuin/issues/31), [#32](https://github.com/GalaStore/fuin/issues/32)).
 - KIO, KService and Solid are no longer used outside `src/platform/kio/`: `FolderModel`, `FileOps`, `PlacesModel`,
   the default apps page and the thumbnail provider go through the platform interfaces. Behaviour is unchanged
   ([#16](https://github.com/GalaStore/fuin/issues/16)).
@@ -146,8 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model with 100 000 folders takes about 230 ms instead of about 500 ms (10 000: 21 ms instead of 30 ms; 50 000: 111 ms
   instead of 190 ms; Arch, warm cache, `bench_foldermodel`). KIO still lists non-local URLs (`trash:/`, `sftp:`,
   `recentlyused:/`) ([#18](https://github.com/GalaStore/fuin/issues/18)).
-- Windows (`FindFirstFileExW`) and macOS (`getattrlistbulk`) listers are written but not compiled or run yet: those
-  builds still need the remaining backends.
+- The Windows lister (`FindFirstFileExW`) now compiles in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)) and is covered indirectly through `tst_foldermodel` (`tst_dirlister` stays POSIX-only). The macOS lister (`getattrlistbulk`) is written but not compiled yet.
 - The open local folder is watched natively in every build (inotify on Linux) instead of through `KDirWatch`.
   Changes from other programs are applied one by one (additions, deletions, updates, and renames that keep the item
   and its selection) instead of relisting the folder, and a burst is gathered into one check every 100 ms. With a file
@@ -155,8 +148,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in 10 s), and a change shows after about 110 ms instead of about 700 ms. Lost events fall back to a relist, and a
   watched folder that is deleted or moved empties and reports an error. On Linux every watched folder shares one
   inotify instance, so many tabs stay under the per-user instance limit; when the system runs out of inotify watches,
-  a folder shows changes only when refreshed and takes a watch again once one is free. Windows
-  (`ReadDirectoryChangesW`) and macOS (FSEvents) watchers are written but not compiled yet
+  a folder shows changes only when refreshed and takes a watch again once one is free. The Windows watcher
+  (`ReadDirectoryChangesW`) now compiles in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)); the macOS watcher (FSEvents) is written but not compiled yet
   ([#19](https://github.com/GalaStore/fuin/issues/19)).
 - The sidebar watches the folders that hold its places (standard folders, projects and extra places): a place folder
   that is created, deleted or renamed shows or hides at once instead of on the next 30-second refresh
@@ -175,8 +168,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rest of the job ([#20](https://github.com/GalaStore/fuin/issues/20)).
 - Undo has its own history instead of `KIO::FileUndoManager`: copy (the copies go to the trash), move, rename, new
   folder (while empty), new file and move to the trash ([#20](https://github.com/GalaStore/fuin/issues/20)).
-- Windows (`CopyFileExW`, `MoveFileExW`) and macOS (`copyfile` with `COPYFILE_CLONE`, `renamex_np`) copy primitives
-  are written but not compiled yet.
+- The Windows copy primitives (`CopyFileExW`, `MoveFileExW`) now compile in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)) (`tst_filejobs` stays POSIX-only). The macOS primitives (`copyfile` with `COPYFILE_CLONE`, `renamex_np`) are written but not compiled yet.
 - `tst_dirlister` covers the native lister (hidden files, symlinks and broken links, refresh diffs, cancellation, errors,
   watching), and `tst_foldermodel` and the listing benchmark now build in `FUIN_WITH_KIO=OFF` builds as well.
 - Moving local items to the trash no longer goes through KIO: `QFile::moveToTrash` puts them in the system trash
@@ -189,9 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#21](https://github.com/GalaStore/fuin/issues/21)).
 - The trash view shows the deletion date and the original folder instead of the modification date and the type, and
   sorts by the deletion date ([#21](https://github.com/GalaStore/fuin/issues/21)).
-- The Windows Recycle Bin (each drive's `$Recycle.Bin\<SID>`, read from its `$I` records) and the macOS trash
-  (`~/.Trash` and each volume's `.Trashes/<uid>`, with the Finder "Put Back" location from `.DS_Store`) are written
-  but not compiled yet.
+- The Windows Recycle Bin (each drive's `$Recycle.Bin\<SID>`, read from its `$I` records) now compiles in the Windows CI job ([#32](https://github.com/GalaStore/fuin/issues/32)). The macOS trash (`~/.Trash` and each volume's `.Trashes/<uid>`, with the Finder "Put Back" location from `.DS_Store`) is written but not compiled yet.
 - Parquet previews no longer use Apache Arrow: an own reader decodes the file's footer (Thrift compact protocol) for
   the schema with nested and logical types, row count, row groups, compression codecs and exact column statistics.
   Columns of nested files that hold a single value column (such as a list of numbers) now get statistics too, and
