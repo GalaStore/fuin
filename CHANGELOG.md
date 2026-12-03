@@ -157,6 +157,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Windows Recycle Bin (each drive's `$Recycle.Bin\<SID>`, read from its `$I` records) and the macOS trash
   (`~/.Trash` and each volume's `.Trashes/<uid>`, with the Finder "Put Back" location from `.DS_Store`) are written
   but not compiled yet.
+- Parquet previews no longer use Apache Arrow: an own reader decodes the file's footer (Thrift compact protocol) for
+  the schema with nested and logical types, row count, row groups, compression codecs and exact column statistics.
+  Columns of nested files that hold a single value column (such as a list of numbers) now get statistics too, and
+  the compression field lists every codec in the file. Files are treated as untrusted: every read is bounds-checked
+  and sizes, counts and nesting are capped, so a damaged footer shows an error. Fūin builds and runs without Arrow
+  ([#28](https://github.com/GalaStore/fuin/issues/28)).
+- The first rows of a Parquet file come from DuckDB's C API, loaded at run time (`libduckdb`, or the library named by
+  `FUIN_DUCKDB_LIBRARY`) only when the *Data* tab is opened, or when an MCP `fuin_inspect` call or a context pack
+  asks for sample rows. Without DuckDB the schema and statistics still show, with a note on how to get the rows.
+  Fūin does not link DuckDB; *Open in DuckDB* still uses the `duckdb` command, and CSV and JSON previews keep their
+  own parsers ([#28](https://github.com/GalaStore/fuin/issues/28)).
+
+### Removed
+
+- The `FUIN_WITH_PARQUET` CMake option and the Apache Arrow dependency; CI no longer builds a configuration without
+  Parquet ([#28](https://github.com/GalaStore/fuin/issues/28)).
 
 ## [0.3.1] - 2026-11-26
 

@@ -3,14 +3,9 @@
 
 #include <cstring>
 
-#ifdef FUIN_HAVE_PARQUET
-#include <arrow/api.h>
-#include <arrow/io/file.h>
-#include <parquet/arrow/writer.h>
-#endif
-
 #include <QDir>
 #include <QFile>
+#include <QRandomGenerator>
 #include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -146,6 +141,50 @@ QByteArray pbBytes(int field, const QByteArray &v)
 {
     return varint((quint64(field) << 3) | 2) + varint(quint64(v.size())) + v;
 }
+
+// Thrift compact protocol, enough for hand-made Parquet footers. Field ids are deltas from the previous field.
+QByteArray thI32(int delta, qint64 v)
+{
+    return char(delta << 4 | 5) + varint(quint64((v << 1) ^ (v >> 63)));
+}
+QByteArray thBin(int delta, const QByteArray &v)
+{
+    return char(delta << 4 | 8) + varint(quint64(v.size())) + v;
+}
+QByteArray thList(int delta, int count, int type)
+{
+    return QByteArray(1, char(delta << 4 | 9)) + char(count << 4 | type);
+}
+const QByteArray thStop(1, '\0');
+
+// A table with one optional INT32 column x and 7 rows.
+QByteArray minimalFooter()
+{
+    const QByteArray root = thBin(4, "schema") + thI32(1, 1) + thStop;
+    const QByteArray x = thI32(1, 1) + thI32(2, 1) + thBin(1, "x") + thStop;
+    return thI32(1, 1) + thList(1, 2, 12) + root + x + char(1 << 4 | 6) + varint(14) + thList(1, 0, 12) + thStop;
+}
+
+QByteArray fixture(const QString &name)
+{
+    QFile f(QStringLiteral(FUIN_TEST_DATA "/") + name);
+    if (!f.open(QIODevice::ReadOnly))
+        qFatal("cannot read %s", qPrintable(f.fileName()));
+    return f.readAll();
+}
+
+QByteArray footerOf(const QByteArray &file)
+{
+    const quint32 len = qFromLittleEndian<quint32>(file.constData() + file.size() - 8);
+    return file.mid(file.size() - 8 - len, len);
+}
+
+QByteArray parquetFile(const QByteArray &footer)
+{
+    QByteArray b = "PAR1" + footer;
+    put<quint32>(b, quint32(footer.size()));
+    return b + "PAR1";
+}
 }
 
 class TestInspector : public QObject
@@ -163,7 +202,16 @@ class TestInspector : public QObject
     }
 
 private Q_SLOTS:
-    void initTestCase() { QVERIFY(m_dir.isValid()); }
+    void initTestCase()
+    {
+        QVERIFY(m_dir.isValid());
+        // DuckDB, loaded for Parquet rows, looks for extensions under HOME.
+        for (const char *var : {"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"}) {
+            const QString dir = m_dir.filePath(QString::fromLatin1(var));
+            QVERIFY(QDir().mkpath(dir));
+            qputenv(var, QFile::encodeName(dir));
+        }
+    }
 
     void csvSniffsDelimiter_data();
     void csvSniffsDelimiter();
@@ -185,7 +233,16 @@ private Q_SLOTS:
     void gguf();
     void ggufInvalid();
     void onnx();
+    void parquet_data();
     void parquet();
+    void parquetMaxColumns();
+    void parquetMalformedFile_data();
+    void parquetMalformedFile();
+    void parquetMalformedFooter_data();
+    void parquetMalformedFooter();
+    void parquetTruncatedFooter();
+    void parquetMutatedFooter();
+    void parquetRows();
 };
 
 void TestInspector::csvSniffsDelimiter_data()
@@ -493,52 +550,230 @@ void TestInspector::onnx()
     QCOMPARE(field(m, u"Opsets"_s).toString(), u"ai.onnx 17, com.microsoft 1"_s);
 }
 
+void TestInspector::parquet_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QStringList>("fields"); // row groups, compression, created by, version, total rows
+    QTest::addColumn<QStringList>("columns"); // name|type|nulls|min|max, empty when absent
+
+    // The same values Apache Arrow 26 gave, except that nested files now get statistics for their single-leaf columns,
+    // UUIDs are named uuid instead of fixed_size_binary[16] and maps lose Arrow's field name suffix.
+    QTest::newRow("pyarrow") << u"pyarrow.parquet"_s
+                             << QStringList{u"3"_s, u"snappy"_s, u"parquet-cpp-arrow version 26.0.1"_s, u"2.x"_s, u"5"_s}
+                             << QStringList{u"id|int64|1|1|9"_s,
+                                            u"name|string|1|a|zz"_s,
+                                            u"u|uint64|0|0|18446744073709551615"_s,
+                                            u"f|float|1|-1.25|3"_s,
+                                            u"ts|timestamp[ns, tz=UTC]|1|1970-01-01 00:00:00.000000000Z|2021-05-06 07:08:09.000000000Z"_s,
+                                            u"vals|list<element: int32>|2|1|4"_s};
+    QTest::newRow("duckdb") << u"duckdb.parquet"_s
+                            << QStringList{u"1"_s, u"zstd"_s, u"DuckDB version v2.0.1 (build 8d78114e90)"_s, u"1.0"_s, u"3"_s}
+                            << QStringList{u"id|int64|1|3|7"_s,
+                                           u"name|string|0|a|c"_s,
+                                           u"price|decimal128(10, 2)|0|-3.25|100.00"_s,
+                                           u"big|decimal128(38, 4)|0|-1.5000|12345678901234567890.1234"_s,
+                                           u"day|date32[day]|0|1999-12-31|2030-06-15"_s,
+                                           u"ts|timestamp[us]|0|1999-12-31 23:59:59.000000|2030-06-15 12:00:00.000000"_s,
+                                           u"tstz|timestamp[us, tz=UTC]|1|1999-12-31 23:59:59.000000Z|2024-01-02 03:04:05.000000Z"_s,
+                                           u"flag|bool|1|false|true"_s,
+                                           u"ratio|double|0|-2|1e+10"_s,
+                                           u"small|int8|1|-5|7"_s,
+                                           u"u|uint32|0|1|4000000000"_s,
+                                           u"t|time64[us]|1|00:00:00.000000|10:11:12.500000"_s,
+                                           u"tags|list<element: string>|2|x|y"_s,
+                                           u"point|struct<x: int32, y: int32>|||"_s,
+                                           u"m|map<string, int32>|||"_s,
+                                           u"uid|uuid|1|00000000-0000-0000-0000-000000000001|00000000-0000-0000-0000-000000000002"_s,
+                                           u"data|binary|1|00|aa01"_s};
+}
+
 void TestInspector::parquet()
 {
-    const QString path = m_dir.filePath(u"tiny.parquet"_s);
-#ifndef FUIN_HAVE_PARQUET
-    QVERIFY(!Inspector::hasParquet());
-    write(u"tiny.parquet"_s, "PAR1");
-    const QVariantMap off = Inspector::inspect(path);
-    QCOMPARE(off.value(u"kind"_s).toString(), u"error"_s);
-    QCOMPARE(off.value(u"msg"_s).toString(), u"Built without Parquet support (Apache Arrow)."_s);
-#else
-    QVERIFY(Inspector::hasParquet());
-    arrow::Int64Builder ids;
-    arrow::StringBuilder names;
-    QVERIFY(ids.Append(3).ok() && ids.AppendNull().ok() && ids.Append(7).ok());
-    QVERIFY(names.Append("b").ok() && names.Append("a").ok() && names.Append("c").ok());
-    std::shared_ptr<arrow::Array> idArray, nameArray;
-    QVERIFY(ids.Finish(&idArray).ok() && names.Finish(&nameArray).ok());
-    const auto table = arrow::Table::Make(arrow::schema({arrow::field("id", arrow::int64()), arrow::field("name", arrow::utf8())}),
-                                          {idArray, nameArray});
-    auto out = arrow::io::FileOutputStream::Open(path.toStdString());
-    QVERIFY(out.ok());
-    QVERIFY(parquet::arrow::WriteTable(*table, arrow::default_memory_pool(), *out, 2).ok());
-    QVERIFY((*out)->Close().ok());
+    QFETCH(QString, file);
+    QFETCH(QStringList, fields);
+    QFETCH(QStringList, columns);
+    const QVariantMap t = Inspector::inspect(write(file, fixture(file)));
+    QCOMPARE(t.value(u"kind"_s).toString(), u"table"_s);
+    QCOMPARE(t.value(u"format"_s).toString(), u"parquet"_s);
+    QVERIFY(t.value(u"exactStats"_s).toBool());
+    QCOMPARE(QStringList({field(t, u"Row groups"_s).toString(), field(t, u"Compression"_s).toString(), field(t, u"Created by"_s).toString(),
+                          field(t, u"Version"_s).toString(), t.value(u"totalRows"_s).toString()}),
+             fields);
+    QCOMPARE(t.value(u"columns"_s).toList().size(), columns.size());
+    for (int i = 0; i < columns.size(); ++i) {
+        const QVariantMap c = column(t, i);
+        const QString got = QStringList{c.value(u"name"_s).toString(), c.value(u"type"_s).toString(), c.value(u"nulls"_s).toString(),
+                                        c.value(u"min"_s).toString(), c.value(u"max"_s).toString()}
+                                .join(u'|');
+        QCOMPARE(got, columns[i]);
+        QVERIFY(c.value(u"nullable"_s).toBool());
+    }
+}
+
+void TestInspector::parquetMaxColumns()
+{
+    Inspector::Options opts;
+    opts.maxColumns = 2;
+    const QVariantMap t = Inspector::parquetFooter(footerOf(fixture(u"duckdb.parquet"_s)), opts);
+    QCOMPARE(t.value(u"columns"_s).toList().size(), 2);
+    QCOMPARE(column(t, 1).value(u"max"_s).toString(), u"c"_s);
+
+    const QVariantMap m = Inspector::parquetFooter(minimalFooter(), {});
+    QCOMPARE(m.value(u"kind"_s).toString(), u"table"_s);
+    QCOMPARE(m.value(u"totalRows"_s).toDouble(), 7.0);
+    QCOMPARE(column(m, 0).value(u"type"_s).toString(), u"int32"_s);
+    QCOMPARE(field(m, u"Row groups"_s).toInt(), 0);
+}
+
+void TestInspector::parquetMalformedFile_data()
+{
+    QTest::addColumn<QByteArray>("data");
+    QTest::addColumn<QString>("msg");
+    const QByteArray real = fixture(u"pyarrow.parquet"_s);
+    const QString notParquet = u"Not a Parquet file."_s, malformed = u"Malformed Parquet footer."_s;
+    QTest::newRow("empty") << QByteArray() << notParquet;
+    QTest::newRow("magic only") << QByteArray("PAR1") << notParquet;
+    QTest::newRow("two magics") << QByteArray("PAR1PAR1") << notParquet;
+    QTest::newRow("no head magic") << QByteArray("XXXX" + real.mid(4)) << notParquet;
+    QTest::newRow("no tail magic") << QByteArray(real.chopped(1) + 'X') << notParquet;
+    QTest::newRow("encrypted") << QByteArray("PARE" + real.mid(4, real.size() - 8) + "PARE") << u"Encrypted Parquet files are not supported."_s;
+    QTest::newRow("zero length") << QByteArray("PAR1\0\0\0\0PAR1", 12) << malformed;
+    QTest::newRow("length past the start") << parquetFile(minimalFooter()).replace(4 + minimalFooter().size(), 4, "\xff\xff\x00\x00") << malformed;
+    QTest::newRow("length 4 GiB") << QByteArray("PAR1\xff\xff\xff\xffPAR1") << malformed;
+    QTest::newRow("cut before the footer end") << QByteArray(real.left(real.size() - 9) + real.right(8)) << malformed;
+    QTest::newRow("garbage footer") << parquetFile(QByteArray(64, '\xab')) << malformed;
+}
+
+void TestInspector::parquetMalformedFile()
+{
+    QFETCH(QByteArray, data);
+    QFETCH(QString, msg);
+    const QVariantMap t = Inspector::inspect(write(u"bad.parquet"_s, data));
+    QCOMPARE(t.value(u"kind"_s).toString(), u"error"_s);
+    QCOMPARE(t.value(u"msg"_s).toString(), msg);
+}
+
+void TestInspector::parquetMalformedFooter_data()
+{
+    QTest::addColumn<QByteArray>("footer");
+    const QByteArray root = thBin(4, "schema") + thI32(1, 1) + thStop;
+    const QByteArray x = thBin(4, "x") + thStop;
+    QTest::newRow("empty") << QByteArray();
+    QTest::newRow("no schema") << thStop;
+    QTest::newRow("no stop") << minimalFooter().chopped(1);
+    QTest::newRow("empty schema") << QByteArray(thList(2, 0, 12) + thStop);
+    QTest::newRow("schema of ints") << QByteArray(thList(2, 1, 5) + varint(2) + thStop);
+    QTest::newRow("too many children") << QByteArray(thList(2, 1, 12) + thBin(4, "schema") + thI32(1, 5) + thStop + thStop);
+    QTest::newRow("negative children") << QByteArray(thList(2, 2, 12) + thBin(4, "schema") + thI32(1, 1) + thStop + thBin(4, "x") + thI32(1, -1) + thStop + thStop);
+    QTest::newRow("extra elements") << QByteArray(thList(2, 3, 12) + root + x + x + thStop);
+    QTest::newRow("row groups first") << QByteArray(thList(4, 0, 12) + char(0xe9) + char(0x0c) + thStop);
+    QTest::newRow("list count past the end") << QByteArray(thList(2, 15, 12) + varint(quint64(1) << 40) + thStop);
+    QTest::newRow("string past the end") << QByteArray(thList(2, 1, 12) + char(4 << 4 | 8) + varint(1u << 30) + "abc");
+    QTest::newRow("endless varint") << QByteArray(thI32(1, 0).left(1) + QByteArray(16, '\xff') + thStop);
+    QTest::newRow("deep structs") << QByteArray(100000, char(1 << 4 | 12));
+    QTest::newRow("deep lists") << QByteArray(thList(9, 1, 9).left(1) + QByteArray(100000, char(1 << 4 | 9)));
+    QByteArray deepSchema = thBin(4, "schema") + thI32(1, 1) + thStop;
+    for (int i = 0; i < 200; ++i)
+        deepSchema += thBin(4, "g") + thI32(1, 1) + thStop;
+    QTest::newRow("deep schema") << QByteArray(thList(2, 15, 12) + varint(201) + deepSchema + thBin(4, "leaf") + thStop + thStop);
+    QTest::newRow("map past the end") << QByteArray(char(7 << 4 | 11) + varint(1u << 30) + char(0x55) + thStop);
+    QTest::newRow("unknown type") << QByteArray(char(7 << 4 | 13) + thStop);
+}
+
+void TestInspector::parquetMalformedFooter()
+{
+    QFETCH(QByteArray, footer);
+    const QVariantMap t = Inspector::parquetFooter(footer, {});
+    QCOMPARE(t.value(u"kind"_s).toString(), u"error"_s);
+}
+
+void TestInspector::parquetTruncatedFooter()
+{
+    for (const QString &name : {u"duckdb.parquet"_s, u"pyarrow.parquet"_s}) {
+        const QByteArray footer = footerOf(fixture(name));
+        QCOMPARE(Inspector::parquetFooter(footer, {}).value(u"kind"_s).toString(), u"table"_s);
+        for (qsizetype n = 0; n < footer.size(); ++n)
+            if (Inspector::parquetFooter(footer.left(n), {}).value(u"kind"_s) != "error"_L1)
+                QFAIL(qPrintable(u"%1 cut at %2 bytes was accepted"_s.arg(name).arg(n)));
+    }
+}
+
+// Random mutations of real footers, with a fixed seed so a failure reproduces: no crash, no hang, a table or an error.
+void TestInspector::parquetMutatedFooter()
+{
+    const QList<QByteArray> seeds{footerOf(fixture(u"duckdb.parquet"_s)), footerOf(fixture(u"pyarrow.parquet"_s))};
+    static const QByteArray interesting[] = {QByteArray(1, '\0'), "\x7f", "\x80", "\xff\xff\xff\xff\x0f", "\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01", "\x1c", "\x19\xfc"};
+    QRandomGenerator rng(28);
+    int tables = 0;
+    for (int i = 0; i < 20000; ++i) {
+        QByteArray b = seeds[i % seeds.size()];
+        for (int m = rng.bounded(1, 9); m > 0 && !b.isEmpty(); --m) {
+            const int at = rng.bounded(int(b.size()));
+            switch (rng.bounded(5)) {
+            case 0:
+                b[at] = char(rng.bounded(256));
+                break;
+            case 1:
+                b[at] = char(b[at] ^ (1 << rng.bounded(8)));
+                break;
+            case 2:
+                b.insert(at, char(rng.bounded(256)));
+                break;
+            case 3:
+                b.remove(at, rng.bounded(1, 16));
+                break;
+            default: {
+                const QByteArray &v = interesting[rng.bounded(int(std::size(interesting)))];
+                b.replace(at, v.size(), v);
+            }
+            }
+        }
+        const QString kind = Inspector::parquetFooter(b, {}).value(u"kind"_s).toString();
+        QVERIFY2(kind == "table"_L1 || kind == "error"_L1, qPrintable(QString::number(i)));
+        tables += kind == "table"_L1;
+    }
+    QVERIFY(tables > 0);
+}
+
+// Needs DuckDB; tst_inspector_noduckdb runs it with FUIN_DUCKDB_LIBRARY pointing nowhere for the note instead.
+void TestInspector::parquetRows()
+{
+    // A literal glob in the name must not read the decoy that the pattern would match.
+    const QString path = write(u"it's a[1]*.parquet"_s, fixture(u"pyarrow.parquet"_s));
+    write(u"it's a1x.parquet"_s, fixture(u"duckdb.parquet"_s));
+
+    Inspector::Options lazy;
+    lazy.parquetRows = false;
+    const QVariantMap footerOnly = Inspector::inspect(path, lazy);
+    QVERIFY(!footerOnly.contains(u"rows"_s) && !footerOnly.contains(u"rowsNote"_s));
 
     const QVariantMap t = Inspector::inspect(path);
     QCOMPARE(t.value(u"kind"_s).toString(), u"table"_s);
-    QCOMPARE(t.value(u"format"_s).toString(), u"parquet"_s);
-    QCOMPARE(t.value(u"totalRows"_s).toDouble(), 3.0);
-    QVERIFY(t.value(u"exactStats"_s).toBool());
-    QCOMPARE(field(t, u"Row groups"_s).toInt(), 2);
-
-    const QVariantMap id = column(t, 0), name = column(t, 1);
-    QCOMPARE(id.value(u"name"_s).toString(), u"id"_s);
-    QCOMPARE(id.value(u"type"_s).toString(), u"int64"_s);
-    QCOMPARE(id.value(u"nulls"_s).toDouble(), 1.0);
-    QCOMPARE(id.value(u"min"_s).toString(), u"3"_s);
-    QCOMPARE(id.value(u"max"_s).toString(), u"7"_s);
-    QCOMPARE(name.value(u"type"_s).toString(), u"string"_s);
-    QCOMPARE(name.value(u"min"_s).toString(), u"a"_s);
-    QCOMPARE(name.value(u"max"_s).toString(), u"c"_s);
-
-    QCOMPARE(t.value(u"rows"_s).toList().size(), 3);
+    if (t.contains(u"rowsNote"_s)) {
+        QVERIFY(!t.contains(u"rows"_s));
+        QVERIFY(t.value(u"rowsNote"_s).toString().startsWith(u"Install DuckDB"_s));
+        if (!qEnvironmentVariableIsSet("FUIN_DUCKDB_LIBRARY"))
+            QSKIP("DuckDB (libduckdb) is not installed");
+        return;
+    }
+    QCOMPARE(t.value(u"rows"_s).toList().size(), 5);
+    QCOMPARE(row(t, 0).value(0).toString(), u"3"_s);
     QCOMPARE(row(t, 0).value(1).toString(), u"b"_s);
+    QCOMPARE(row(t, 0).value(5).toString(), u"[1, 2]"_s);
     QVERIFY(row(t, 1).value(0).isNull());
-    QCOMPARE(row(t, 2).value(0).toString(), u"7"_s);
-#endif
+    QCOMPARE(row(t, 1).value(2).toString(), u"18446744073709551615"_s);
+    QVERIFY(row(t, 2).value(3).isNull());
+
+    Inspector::Options small;
+    small.maxRows = 2;
+    small.maxColumns = 3;
+    const QVariantMap s = Inspector::parquetRows(path, small);
+    QCOMPARE(s.value(u"rows"_s).toList().size(), 2);
+    QCOMPARE(row(s, 1).size(), 3);
+
+    const QVariantMap bad = Inspector::parquetRows(write(u"bad.parquet"_s, "PAR1 not really PAR1"), {});
+    QVERIFY(!bad.contains(u"rows"_s));
+    QVERIFY(bad.value(u"rowsNote"_s).toString().startsWith(u"DuckDB could not read the rows: "_s));
 }
 
 QTEST_GUILESS_MAIN(TestInspector)

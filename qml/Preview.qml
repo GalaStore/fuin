@@ -146,7 +146,7 @@ Item {
       }
     }
 
-    DataTable { anchors.fill: parent; visible: kind === "table"; info: kind === "table" ? r : ({}) }
+    DataTable { anchors.fill: parent; visible: kind === "table"; info: kind === "table" ? r : ({}); onRowsWanted: pv.loadRows() }
 
     // model metadata
     Flickable {

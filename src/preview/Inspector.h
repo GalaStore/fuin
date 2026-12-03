@@ -13,6 +13,7 @@ struct Options {
     int maxRows = 200;
     int maxColumns = 80;
     qint64 maxTextBytes = 256 * 1024;
+    bool parquetRows = true; // false: leave Parquet rows to parquetRows(), which loads DuckDB
 };
 
 QVariantMap inspect(const QString &path, const Options &opts = {});
@@ -22,11 +23,12 @@ QVariantMap inspectCsv(const QString &path, QChar delimiter, const Options &opts
 QVariantMap inspectJson(const QString &path, const Options &opts);
 QVariantMap inspectJsonLines(const QString &path, const Options &opts);
 QVariantMap inspectParquet(const QString &path, const Options &opts);
+QVariantMap parquetFooter(const QByteArray &footer, const Options &opts); // Thrift FileMetaData, untrusted
+QVariantMap parquetRows(const QString &path, const Options &opts);        // {rows} or {rowsNote}, through DuckDB
 QVariantMap inspectSafetensors(const QString &path);
 QVariantMap inspectGguf(const QString &path);
 QVariantMap inspectOnnx(const QString &path);
 QVariantMap inspectFolder(const QString &path);
 
-bool hasParquet();
 QString humanCount(double n); // 7.24 B, 13.1 M ...
 }

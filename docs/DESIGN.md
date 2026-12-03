@@ -28,7 +28,7 @@
  (DirLister+watch)   (native jobs,       (QtConcurrent →
    git badges,        own undo,        Inspector)
    fd search)         clipboard)
-                                        Inspector ── Arrow/Parquet, safetensors, GGUF, ONNX, CSV/JSON
+                                        Inspector ── Parquet footer, safetensors, GGUF, ONNX, CSV/JSON
  McpServer (stdio, headless) ──IPC socket──► IpcServer (GUI): state, reveal, confirmations
 ```
 
@@ -40,6 +40,7 @@
   and land in the same undo history as the user's own actions.
 - **Theme** exposes 30 Material 3 roles as properties. It reads an optional matugen-style JSON (path configurable),
   watches the file and its directory (atomic renames), and cross-fades colours over 600 ms.
+- **Parquet previews** read the file footer in house (Thrift compact `FileMetaData`: schema, row groups, codecs, exact column statistics). First rows come from DuckDB's C API, loaded at run time only when asked (`libduckdb` or `FUIN_DUCKDB_LIBRARY`); without DuckDB the metadata still shows. Fūin does not link Arrow or DuckDB, so it no longer needs a rebuild when Arch bumps Arrow's soname. The `FUIN_WITH_PARQUET` option is gone.
 
 ## AI features — evaluated
 
@@ -47,7 +48,7 @@
 |---|---|---|---|
 | **Context pack** (selection → Markdown/XML, tree + files, token estimate) | Very high: the most common "AI + files" chore | Low | ✅ shipped (GUI, CLI, MCP) |
 | **MCP server** (current view, list/read/search/inspect, reveal; confirmed writes) | High: agents stop guessing paths, user sees what agents touch | Medium: security | ✅ shipped, read-only by default, roots sandbox, GUI confirmation + undo |
-| **Data-engineer previews** (Parquet/CSV/JSONL schema + stats, DuckDB SQL/open) | High for data work; also feeds context packs with schemas instead of raw data | Low–medium (Arrow optional) | ✅ shipped |
+| **Data-engineer previews** (Parquet/CSV/JSONL schema + stats, DuckDB SQL/open) | High for data work; also feeds context packs with schemas instead of raw data | Low–medium | ✅ shipped |
 | **ML model inspector** (safetensors/GGUF/ONNX headers; HF cache & Ollama places) | Medium–high: "what is this 8 GB file?" | Low (header parsing only) | ✅ shipped |
 | **Secret guard** (.env/keys/tokens badges; never sent to AI) | High as a safety net for the two features above | Low | ✅ shipped |
 | **Ask your files** (semantic search, local embeddings) | High, but only once indexed | High: indexing, storage, battery | 🧪 designed below, flag off |

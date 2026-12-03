@@ -21,7 +21,7 @@ aquí, tus ficheros.
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
   *Recientes* es un historial propio (`recent.json` junto a `fuin.conf`, como máximo 200 rutas locales), combinado con los documentos recientes del sistema; *Ajustes → Lugares* puede desactivarlo o vaciarlo.
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
-  con esquema, filas, nulos y mín/máx (en Parquet, exactos del pie del archivo) más *Copiar SQL* y *Abrir en DuckDB*;
+  con esquema, filas, nulos y mín/máx (en Parquet, exactos de un lector propio del pie del archivo, sin Apache Arrow; las primeras filas vienen de DuckDB, cargado solo al pedirlas; sin DuckDB el esquema se sigue viendo) más *Copiar SQL* y *Abrir en DuckDB*;
   **modelos** safetensors, GGUF y ONNX (parámetros, tipos, cuantización) sin cargar los pesos.
 - **IA**:
   - **Contexto para IA** (Ctrl+Mayús+I): empaqueta la selección o la carpeta en un único Markdown o XML
@@ -39,13 +39,12 @@ aquí, tus ficheros.
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras kcoreaddons syntax-highlighting
-sudo pacman -S --needed arrow fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats  # opcional
+sudo pacman -S --needed fd ripgrep git duckdb ffmpegthumbnailer evince kimageformats  # opcional
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build
 ```
 
-> **Nota (Arch):** si una actualización cambia el *soname* de Arrow (p. ej. `libarrow.so.2500` → `.2600`),
-> Fūin deja de arrancar con «cannot open shared object file»: vuelve a compilar e instalar con los comandos de arriba.
+> **Nota (Arch):** Fūin ya no enlaza Apache Arrow, así que no hay que recompilarlo cuando una actualización cambia el *soname* de Arrow. Instala `duckdb` si quieres las primeras filas de una vista previa de Parquet; el esquema y las estadísticas se siguen viendo sin él. La opción `FUIN_WITH_PARQUET` ya no existe.
 
 Otras distribuciones: CMake ≥ 3.22, C++20, Qt ≥ 6.6, KDE Frameworks 6 (KIO, CoreAddons). Los discos usan UDisks2 en Linux (ya no hay dependencia directa de Solid ni de KService). Opcional: libssh ≥ 0.11 para `sftp://` (sin él la compilación sigue). La
 fuente de iconos va incluida. Detalles en el [README en inglés](README.md#from-source-any-distro).

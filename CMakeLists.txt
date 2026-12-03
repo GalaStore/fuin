@@ -10,7 +10,6 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-option(FUIN_WITH_PARQUET "Parquet preview via Apache Arrow C++" ON)
 option(FUIN_WITH_SYNTAX "Syntax highlighting via KSyntaxHighlighting" ON)
 option(FUIN_WITH_SFTP "sftp:// in every build through libssh (KIO builds use it instead of KIO's sftp worker)" ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -18,6 +17,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   option(FUIN_WITH_PORTAL "Serve the xdg-desktop-portal file chooser (fuin --portal)" ON)
 endif()
 option(FUIN_BUILD_TESTS "FolderModel tests and listing benchmark (CTest)" OFF)
+option(FUIN_BUILD_FUZZERS "libFuzzer target for the Parquet footer reader (Clang, with FUIN_BUILD_TESTS)" OFF)
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(FUIN_WITH_KIO OFF CACHE BOOL "KDE Frameworks are Linux-only in Fūin" FORCE)
 endif()
@@ -103,7 +103,7 @@ add_executable(fuin
   src/main.cpp
   src/app/Config.cpp src/app/Theme.cpp src/app/AppInfo.cpp src/app/DefaultAppsModel.cpp src/app/IconProvider.cpp
   src/fs/FileKind.cpp src/fs/FolderModel.cpp src/fs/FileOps.cpp src/fs/PlacesModel.cpp src/fs/ThumbnailProvider.cpp
-  src/preview/Inspector.cpp src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
+  src/preview/Inspector.cpp src/preview/Parquet.cpp src/preview/Previewer.cpp src/preview/CodeHighlighter.cpp
   src/ai/SecretGuard.cpp src/ai/ContextPacker.cpp src/ai/McpServer.cpp
   src/ipc/Ipc.cpp
 )
@@ -120,18 +120,6 @@ if(FUIN_WITH_SYNTAX)
   if(KF6SyntaxHighlighting_FOUND)
     target_link_libraries(fuin PRIVATE KF6::SyntaxHighlighting)
     target_compile_definitions(fuin PRIVATE FUIN_HAVE_KSYNTAX)
-  endif()
-endif()
-
-if(FUIN_WITH_PARQUET)
-  find_package(Arrow CONFIG QUIET)
-  find_package(Parquet CONFIG QUIET)
-  if(Arrow_FOUND AND Parquet_FOUND)
-    target_link_libraries(fuin PRIVATE Parquet::parquet_shared Arrow::arrow_shared)
-    target_compile_definitions(fuin PRIVATE FUIN_HAVE_PARQUET)
-    message(STATUS "Parquet preview: enabled (Arrow ${Arrow_VERSION})")
-  else()
-    message(STATUS "Parquet preview: disabled (Apache Arrow/Parquet C++ not found)")
   endif()
 endif()
 
