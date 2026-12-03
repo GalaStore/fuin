@@ -115,6 +115,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first frame comes after 138 ms instead of 154 ms, and the idle window uses 122 MiB instead of 128 MiB (with the
   NVIDIA GLX library forced through `__GLX_VENDOR_LIBRARY_NAME`: 151 ms instead of 164 ms, 162 MiB instead of
   166 MiB). The 80 ms first frame target is not met yet ([#30](https://github.com/GalaStore/fuin/issues/30)).
+- Windows: `fuin.exe` is the console command for `--mcp` and `--context`, and the GUI is `fuin-gui.exe`, a
+  GUI-subsystem program installed next to it (where the Qt DLLs are) that `fuin.exe` starts for everything else.
+  stdin and stdout are binary (no CRLF translation, no Ctrl+Z end of file), the console shows UTF-8 while `fuin`
+  runs, and both executables ask for UTF-8 as their code page (Windows 10 1903 on), so non-ASCII file names
+  round-trip through MCP and `--context`. The settings' MCP snippets name `fuin.exe`, not the GUI. The smoke tests
+  check names with accents, CJK and an emoji on every OS. The Windows parts are written but not compiled yet
+  ([#31](https://github.com/GalaStore/fuin/issues/31)).
 - KIO, KService and Solid are no longer used outside `src/platform/kio/`: `FolderModel`, `FileOps`, `PlacesModel`,
   the default apps page and the thumbnail provider go through the platform interfaces. Behaviour is unchanged
   ([#16](https://github.com/GalaStore/fuin/issues/16)).

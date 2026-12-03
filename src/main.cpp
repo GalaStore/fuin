@@ -16,8 +16,11 @@
 #include <string_view>
 
 #ifdef Q_OS_WIN
-#include <process.h>
-#define execv _execv
+#include <QProcess>
+
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -28,8 +31,32 @@
 
 using namespace Qt::StringLiterals;
 
+#ifdef Q_OS_WIN
+// JSON-RPC and context packs are UTF-8 bytes: no CRLF translation or Ctrl+Z end of file on the pipes, and a console
+// shows them as UTF-8 while we run (its code page belongs to the shell, so it is put back).
+struct Utf8Stdio {
+    const UINT cp = GetConsoleOutputCP();
+    Utf8Stdio()
+    {
+        _setmode(_fileno(stdin), _O_BINARY);
+        _setmode(_fileno(stdout), _O_BINARY);
+        if (cp)
+            SetConsoleOutputCP(CP_UTF8);
+    }
+    ~Utf8Stdio()
+    {
+        if (cp)
+            SetConsoleOutputCP(cp);
+    }
+};
+#endif
+
 static int runHeadless(int argc, char **argv)
 {
+#ifdef Q_OS_WIN
+    const Utf8Stdio stdio;
+#endif
+    // On Windows, Qt reads the arguments from the UTF-16 command line as long as argc and argv are the ones main got.
     QCoreApplication app(argc, argv);
     app.setApplicationName(u"fuin"_s);
     app.setApplicationVersion(QString::fromLatin1(FUIN_VERSION));
@@ -53,21 +80,30 @@ static int runHeadless(int argc, char **argv)
     return 0;
 }
 
-// Replaces this process with fuin-gui: next to us in a build tree, in libexec once installed.
-static int runGui(char **argv)
+// Replaces this process with fuin-gui: next to us in a build tree, in libexec once installed (next to fuin.exe on Windows).
+static int runGui(int argc, char **argv)
 {
-    int argc = 1; // QCoreApplication would take Qt's own options out of argv, which the GUI must still see.
+#ifndef Q_OS_WIN
+    argc = 1; // QCoreApplication would take Qt's own options out of argv, which the GUI must still see.
+#endif
     const QCoreApplication app(argc, argv);
     const QString dir = QCoreApplication::applicationDirPath();
     for (const QString &path : {dir + u"/fuin-gui"_s, QDir::cleanPath(dir + u'/' + QString::fromUtf8(FUIN_GUI_FROM_BINDIR))}) {
         if (!QFile::exists(path))
             continue;
         const QByteArray gui = QFile::encodeName(path);
+#ifdef Q_OS_WIN
+        // _execv neither quotes arguments with spaces nor replaces the process; the GUI has no console to share anyway.
+        if (QProcess::startDetached(path, QCoreApplication::arguments().mid(1)))
+            return 0;
+        std::fprintf(stderr, "fuin: cannot start %s\n", gui.constData());
+#else
         // The GUI gives this to agents (`fuin --mcp`) and starts it for new windows.
         QByteArray self = QFile::encodeName(QCoreApplication::applicationFilePath());
         argv[0] = self.data();
         execv(gui.constData(), argv);
         std::fprintf(stderr, "fuin: cannot start %s: %s\n", gui.constData(), std::strerror(errno));
+#endif
         return 1;
     }
     std::fprintf(stderr, "fuin: fuin-gui is not installed next to %s; this build may have no GUI (FUIN_WITH_KIO=OFF)\n",
@@ -90,5 +126,5 @@ int main(int argc, char **argv)
         std::fputs("fuin " FUIN_VERSION "\n", stdout);
         return 0;
     }
-    return runGui(argv);
+    return runGui(argc, argv);
 }
