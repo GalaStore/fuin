@@ -4,6 +4,7 @@
 #include "platform/Recents.h"
 
 #include <QAbstractItemModelTester>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,7 +19,6 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
-#include <utime.h>
 
 using namespace Qt::StringLiterals;
 
@@ -123,8 +123,9 @@ QStringList populate(const QString &dir, int n, bool shuffled)
 
 void touch(const QString &path, qint64 secs)
 {
-    const utimbuf t{secs, secs};
-    utime(QFile::encodeName(path).constData(), &t);
+    QFile f(path);
+    if (!f.open(QIODevice::ReadWrite) || !f.setFileTime(QDateTime::fromSecsSinceEpoch(secs), QFileDevice::FileModificationTime))
+        qFatal("cannot set the time of %s", qPrintable(path));
 }
 
 bool renameFile(const QString &from, const QString &to)
