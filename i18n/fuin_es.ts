@@ -2635,4 +2635,12 @@ Ajustes: %2</translation>
         <translation>falló la autenticación</translation>
     </message>
 </context>
+<context>
+    <name>platform::Volumes</name>
+    <message>
+        <location filename="../src/platform/linux/Volumes.cpp" line="+127"/>
+        <source>%1 Volume</source>
+        <translation>Volumen de %1</translation>
+    </message>
+</context>
 </TS>

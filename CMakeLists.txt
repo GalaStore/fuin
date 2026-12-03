@@ -14,7 +14,7 @@ option(FUIN_WITH_PARQUET "Parquet preview via Apache Arrow C++" ON)
 option(FUIN_WITH_SYNTAX "Syntax highlighting via KSyntaxHighlighting" ON)
 option(FUIN_WITH_SFTP "sftp:// in every build through libssh (KIO builds use it instead of KIO's sftp worker)" ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  option(FUIN_WITH_KIO "File system, launching and devices through KDE Frameworks (KIO, KService, Solid)" ON)
+  option(FUIN_WITH_KIO "File system and launching through KDE Frameworks (KIO, KService)" ON)
   option(FUIN_WITH_PORTAL "Serve the xdg-desktop-portal file chooser (fuin --portal)" ON)
 endif()
 option(FUIN_BUILD_TESTS "FolderModel tests and listing benchmark (CTest)" OFF)
@@ -33,18 +33,20 @@ endif()
 
 # Platform layer: interfaces in src/platform/, one backend compiled per build (no runtime plugins).
 add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntry.cpp src/platform/DirLister.cpp
-  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp)
+  src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp src/platform/Volumes.cpp)
 if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp
-    src/platform/win/Smb.cpp src/platform/win/Recents.cpp)
-  target_link_libraries(fuin_platform PRIVATE mpr)
+    src/platform/win/Smb.cpp src/platform/win/Recents.cpp src/platform/win/Volumes.cpp)
+  target_link_libraries(fuin_platform PRIVATE mpr shell32 ole32)
 elseif(APPLE)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
-    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp)
-  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS")
+    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp)
+  target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
-    src/platform/linux/Recents.cpp)
+    src/platform/linux/Recents.cpp src/platform/linux/Volumes.cpp)
+  find_package(Qt6 REQUIRED COMPONENTS DBus)
+  target_link_libraries(fuin_platform PRIVATE Qt6::DBus)
 endif()
 target_include_directories(fuin_platform PUBLIC src)
 target_compile_definitions(fuin_platform PUBLIC QT_NO_CAST_FROM_ASCII QT_NO_URL_CAST_FROM_STRING QT_NO_KEYWORDS)
@@ -76,22 +78,21 @@ if(NOT FUIN_WITH_KIO)
   return()
 endif()
 
-# KDE's find modules (LibMount, UDev) are needed by KF6Solid's package config.
+# KDE's find modules (LibMount, UDev) are needed by KF6KIO's package config, which pulls in KF6Solid.
 find_package(ECM 6.0 NO_MODULE QUIET)
 if(ECM_FOUND)
   list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ECM_FIND_MODULE_DIR})
 endif()
 find_package(KF6KIO 6.0 REQUIRED)
-find_package(KF6Solid 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
 find_package(KF6Service 6.0 REQUIRED)
 find_package(KF6Config 6.0 REQUIRED)
 target_compile_definitions(fuin_platform PUBLIC FUIN_WITH_KIO)
 target_sources(fuin_platform PRIVATE src/platform/kio/DirLister.cpp
   src/platform/kio/FileJobRunner.cpp src/platform/kio/Trash.cpp src/platform/kio/Clipboard.cpp
-  src/platform/kio/Launcher.cpp src/platform/kio/DefaultApps.cpp src/platform/kio/Volumes.cpp
+  src/platform/kio/Launcher.cpp src/platform/kio/DefaultApps.cpp
   src/platform/kio/Thumbnailer.cpp)
-target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::Service KF6::ConfigCore KF6::Solid)
+target_link_libraries(fuin_platform PUBLIC KF6::KIOCore PRIVATE KF6::KIOGui KF6::KIOWidgets KF6::CoreAddons KF6::Service KF6::ConfigCore)
 
 add_executable(fuin
   src/main.cpp

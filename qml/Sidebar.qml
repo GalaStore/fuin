@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Fuin
 
-// Places · Proyectos · Discos (Solid, with usage bars) · Red · Papelera. Every entry is a drop target.
+// Places · Proyectos · Discos (platform::Volumes, with usage bars) · Red · Papelera. Every entry is a drop target.
 Rectangle {
   id: root
   property var win

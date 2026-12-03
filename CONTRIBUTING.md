@@ -55,7 +55,7 @@ come with the benchmark numbers before and after.
 
 - C++20, Qt 6 idioms. `QT_NO_KEYWORDS` is on: use `Q_SIGNALS`, `Q_SLOTS`, `Q_EMIT`.
   `QT_NO_CAST_FROM_ASCII` is on: use `u"…"_s` / `QStringLiteral`.
-- Anything that touches the file system goes through the platform layer (`src/platform/`); KIO, KService and Solid
+- Anything that touches the file system goes through the platform layer (`src/platform/`); KIO and KService
   types are only included under `src/platform/kio/`, so remote URLs, the trash and undo keep working. Never block the
   GUI thread: use platform jobs or `QtConcurrent`.
 - QML: small components, colours only from `Theme` roles, durations through `Theme.dur(ms)` so the
