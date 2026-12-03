@@ -227,14 +227,14 @@ void copyAttributes(const Loc &src, const fs::file_status &st, const Loc &dst)
         src.fs->lstat(src.remote(), rst);
         mtime = rst.mtime;
     } else if (const auto time = fs::last_write_time(src.path, ec); !ec) {
-        mtime = duration_cast<seconds>(file_clock::to_sys(time).time_since_epoch()).count();
+        mtime = duration_cast<seconds>(clock_cast<system_clock>(time).time_since_epoch()).count();
     }
     if (dst.fs) {
         dst.fs->setAttributes(dst.remote(), st.permissions(), mtime);
         return;
     }
     fs::permissions(dst.path, st.permissions(), ec);
-    fs::last_write_time(dst.path, file_clock::from_sys(sys_seconds(seconds(mtime))), ec);
+    fs::last_write_time(dst.path, clock_cast<file_clock>(sys_seconds(seconds(mtime))), ec);
 }
 
 // What a NativeJob (UI thread) and its worker thread share.
