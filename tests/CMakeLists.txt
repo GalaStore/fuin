@@ -81,6 +81,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(tst_thumbnailer PRIVATE fuin_platform Qt6::Test)
     target_compile_definitions(tst_thumbnailer PRIVATE FUIN_VERSION="${PROJECT_VERSION}")
     add_test(NAME tst_thumbnailer COMMAND tst_thumbnailer)
+
+    add_executable(bench_thumbnails bench_thumbnails.cpp)
+    target_link_libraries(bench_thumbnails PRIVATE fuin_platform Qt6::Concurrent)
+    add_test(NAME bench_thumbnails COMMAND bench_thumbnails)
+    set_tests_properties(bench_thumbnails PROPERTIES LABELS bench TIMEOUT 600)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
