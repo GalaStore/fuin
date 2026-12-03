@@ -50,13 +50,16 @@ jobs:
         run: |
           $env:PATH = "$PWD\deps\bin;$env:PATH"
           ctest --test-dir build --output-on-failure -LE bench
+          # The rows test skips without DuckDB, which this job provides.
+          $out = build/tests/tst_inspector.exe parquetRows | Out-String
+          if ($LASTEXITCODE -or $out -match 'SKIP') { throw "DuckDB did not load:`n$out" }
       - name: Deploy
         run: |
           cmake --install build --prefix stage
           windeployqt --release --no-compiler-runtime --qmldir qml stage/bin/fuin.exe stage/bin/fuin-gui.exe
           Copy-Item deps/bin/*.dll, "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT/*.dll" stage/bin
           Get-ChildItem -Recurse stage | Select-Object -ExpandProperty FullName
-      - name: Check fuin.exe
+      - name: Check the binaries
         run: |
           $headers = dumpbin /nologo /headers stage/bin/fuin.exe | Out-String
           if ($headers -notmatch 'subsystem \(Windows CUI\)') { throw "fuin.exe is not a console program:`n$headers" }
@@ -75,6 +78,19 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $out = stage/bin/fuin.exe --version
           if ($out -notmatch '^fuin \d') { throw "fuin --version printed '$out'" }
+      - name: Start the deployed GUI
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $gui = Start-Process stage/bin/fuin-gui.exe -PassThru -RedirectStandardError gui.log
+          Start-Sleep 10
+          $exited = $gui.HasExited
+          if (!$exited) { Stop-Process $gui }
+          $log = Get-Content -Raw gui.log
+          Write-Output $log
+          if ($exited) { throw "fuin-gui exited with $($gui.ExitCode)" }
+          if ($log -match 'failed to load|is not installed|Could not') { throw 'fuin-gui logged a load error' }
       - uses: actions/upload-artifact@v7
         with:
           name: fuin-windows-x64
