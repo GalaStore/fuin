@@ -64,6 +64,10 @@ private Q_SLOTS:
         const QVariantList extra = c->extraPlaces();
         QCOMPARE(extra.size(), 1);
         QCOMPARE(extra.first().toMap().value(QStringLiteral("path")).toString(), QDir::homePath());
+        // Bookmarks live in Fūin's own file, written at once.
+        QFile file(c->configFile());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(file.readAll().contains("Home again|~|star"));
 
         QCOMPARE(c->mcpRoots(), QStringList{QDir::homePath()});
         c->setMcpRootsSetting({QStringLiteral("/tmp"), QStringLiteral("~/x/../y")});

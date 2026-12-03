@@ -105,6 +105,16 @@ if(FUIN_WITH_PORTAL)
     set_tests_properties(tst_portallook PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=generic;QT_NO_XDG_DESKTOP_PORTAL=1")
 endif()
 
+add_executable(tst_placesmodel tst_placesmodel.cpp ${S}/fs/PlacesModel.cpp)
+target_link_libraries(tst_placesmodel PRIVATE fuin_core Qt6::Test)
+add_test(NAME tst_placesmodel COMMAND tst_placesmodel)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(tst_volumes tst_volumes.cpp ${S}/fs/PlacesModel.cpp)
+    target_link_libraries(tst_volumes PRIVATE fuin_core Qt6::DBus Qt6::Test)
+    add_test(NAME tst_volumes COMMAND tst_volumes)
+endif()
+
 add_library(fuin_inspector STATIC ${S}/preview/Inspector.cpp)
 target_link_libraries(fuin_inspector PUBLIC fuin_core)
 if(FUIN_WITH_PARQUET AND Arrow_FOUND AND Parquet_FOUND)
@@ -123,10 +133,6 @@ set_tests_properties(release_notes PROPERTIES PASS_REGULAR_EXPRESSION "^First pu
 if(NOT FUIN_WITH_KIO)
     return()
 endif()
-
-add_executable(tst_placesmodel tst_placesmodel.cpp ${S}/fs/PlacesModel.cpp)
-target_link_libraries(tst_placesmodel PRIVATE fuin_core Qt6::Test)
-add_test(NAME tst_placesmodel COMMAND tst_placesmodel)
 
 if(FUIN_WITH_PORTAL)
     add_test(NAME smoke_portal

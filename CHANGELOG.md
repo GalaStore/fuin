@@ -43,6 +43,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are never recorded nor listed. *Ajustes → Places* can turn the history off (nothing is recorded or listed and the
   place hides) and clear it. The Windows and macOS sources are written but not compiled yet
   ([#23](https://github.com/GalaStore/fuin/issues/23)).
+- Drives in the sidebar come from each OS in every build instead of Solid, which Fūin no longer uses directly (KIO
+  builds still pull it in through KIO). On Linux UDisks2 over D-Bus lists every file system, mounted or not, shows a
+  plugged-in, removed or automounted drive within about 150 ms, and mounts and ejects as the user with polkit
+  deciding, never as root; ejecting unmounts, then ejects removable media or powers off a USB disk once nothing else on
+  the drive is mounted. Mounted network shares (NFS, SMB, SSHFS…) are listed from `QStorageInfo`, as is everything when
+  UDisks2 is not running. On Windows each drive letter is a drive, `WM_DEVICECHANGE` shows plugging in and out and the
+  shell's *Eject* verb ejects; on macOS DiskArbitration reports disks coming and going and unmounts and ejects them as
+  Finder does. Free-space bars, places and bookmarks (kept in `fuin.conf`) are unchanged. `tst_volumes` covers
+  listing, hot-plugging, mounting and ejecting against a fake UDisks2 on the test's private bus. The Windows and macOS
+  sources are written but not compiled yet ([#24](https://github.com/GalaStore/fuin/issues/24)).
 
 ### Changed
 

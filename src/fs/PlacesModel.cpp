@@ -107,9 +107,9 @@ void PlacesModel::reload()
         Entry root;
         root.section = tr("Drives");
         root.name = tr("System");
-        root.url = QUrl::fromLocalFile(QStringLiteral("/")).toString();
+        root.url = QUrl::fromLocalFile(QDir::rootPath()).toString();
         root.icon = QStringLiteral("hard_drive");
-        const QStorageInfo si(QStringLiteral("/"));
+        const QStorageInfo si(QDir::rootPath());
         if (si.bytesTotal() > 0) {
             root.usage = 1.0 - qreal(si.bytesAvailable()) / qreal(si.bytesTotal());
             root.detail = tr("%1 free of %2").arg(Format::dataSize(si.bytesAvailable()), Format::dataSize(si.bytesTotal()));
@@ -118,7 +118,7 @@ void PlacesModel::reload()
     }
     for (const platform::Volume &v : platform::Volumes::list()) {
         const QString &mp = v.mountPoint;
-        if (mp == QLatin1String("/") || mp.startsWith(QLatin1String("/boot")) || mp == home || mp == QLatin1String("/home")
+        if (mp == QDir::rootPath() || mp.startsWith(QLatin1String("/boot")) || mp == home || mp == QLatin1String("/home")
             || mp.startsWith(QLatin1String("/var")) || mp.startsWith(QLatin1String("/.snapshots")))
             continue;
         Entry e;
