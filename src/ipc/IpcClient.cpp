@@ -12,6 +12,7 @@
 #include <cerrno>
 #include <cstring>
 
+#include <fcntl.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -47,7 +48,13 @@ QJsonObject IpcClient::request(const QJsonObject &req, int timeoutMs)
         return {};
     addr.sun_family = AF_UNIX;
     std::memcpy(addr.sun_path, path.constData(), size_t(path.size()));
+#ifdef SOCK_CLOEXEC
     const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#else
+    const int fd = socket(AF_UNIX, SOCK_STREAM, 0); // macOS has no SOCK_CLOEXEC
+    if (fd >= 0)
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+#endif
     if (fd < 0)
         return {};
     QByteArray buf;

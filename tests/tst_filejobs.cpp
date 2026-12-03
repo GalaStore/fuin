@@ -90,7 +90,11 @@ void makeTree(const QString &a)
     write(a + u"/ro/three.txt"_s, "three");
     QFile::link(u"one.txt"_s, a + u"/link"_s);
     QFile::setPermissions(a + u"/one.txt"_s, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup);
+#ifdef Q_OS_MACOS
+    setxattr(QFile::encodeName(a + u"/one.txt"_s).constData(), "user.fuin", "yes", 3, 0, 0); // Darwin adds a position
+#else
     setxattr(QFile::encodeName(a + u"/one.txt"_s).constData(), "user.fuin", "yes", 3, 0);
+#endif
     setMtime(a + u"/one.txt"_s, 1000000000);
     setMtime(a + u"/sub"_s, 1100000000);
     QFile::setPermissions(a + u"/ro"_s, QFile::ReadOwner | QFile::ExeOwner);
@@ -99,7 +103,11 @@ void makeTree(const QString &a)
 QString xattr(const QString &path)
 {
     char buf[16] = {};
+#ifdef Q_OS_MACOS
+    const ssize_t n = getxattr(QFile::encodeName(path).constData(), "user.fuin", buf, sizeof buf, 0, 0);
+#else
     const ssize_t n = getxattr(QFile::encodeName(path).constData(), "user.fuin", buf, sizeof buf);
+#endif
     return n < 0 ? QString() : QString::fromLatin1(buf, n);
 }
 
