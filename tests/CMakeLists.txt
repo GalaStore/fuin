@@ -165,8 +165,8 @@ foreach(mode version context mcp)
     set_tests_properties(smoke_${mode} PROPERTIES LABELS smoke ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endforeach()
 
-# These need the GUI, which only builds with KIO until Clipboard and Launcher have native backends.
-if(NOT FUIN_WITH_KIO)
+# These need the GUI, which builds without KIO on Windows only.
+if(NOT TARGET fuin-gui)
     return()
 endif()
 
