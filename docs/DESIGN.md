@@ -32,11 +32,12 @@
  McpServer (stdio, headless) ──IPC socket──► IpcServer (GUI): state, reveal, confirmations
 ```
 
-- **One process per user session.** The GUI listens on `$XDG_RUNTIME_DIR/fuin.sock` (user-only). A second
+- **Two executables.** `fuin` is a Qt-Core-only command line (`fuin_core`) that answers `--version`, `--mcp` and `--context` itself and hands over (`execv`) to `fuin-gui` for everything else, including `--portal`. `fuin-gui` installs to `libexec/fuin/` (or sits next to `fuin` in a build tree); `fuin` passes its own path as argv[0], so the GUI still looks like `fuin`. The desktop file and the portal service still start `fuin`. The QML is compiled ahead of time (`qt_add_qml_module`); settings, simple dialogs and the columns view are built on first use. `bench_startup` tracks `--version`, `--mcp`, linked libraries and time to the first frame (the 80 ms first-frame target is not met yet).
+- **One GUI process per user session.** The GUI listens on `$XDG_RUNTIME_DIR/fuin.sock` (user-only). A second
   `fuin …` forwards its request (open / reveal / preview) and exits.
-- **`fuin --mcp`** is a separate headless process started by the agent. Read-only tools work even when the GUI
+- **`fuin --mcp`** is a separate headless process started by the agent (no Qt Quick or KDE libraries). Read-only tools work even when the GUI
   is closed (they use the same `Inspector` and `ContextPacker` code). `fuin_get_current_view` and all write
-  tools talk to the GUI over the socket; writes are executed *by the GUI* through `FileOps`, so they show progress
+  tools talk to the GUI over a plain Unix socket; writes are executed *by the GUI* through `FileOps`, so they show progress
   and land in the same undo history as the user's own actions.
 - **Theme** exposes 30 Material 3 roles as properties. It reads an optional matugen-style JSON (path configurable),
   watches the file and its directory (atomic renames), and cross-fades colours over 600 ms.

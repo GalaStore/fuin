@@ -59,7 +59,7 @@ dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
 
 `FUIN_WITH_SFTP` (activada por defecto) añade `sftp://` si encuentra libssh 0.11 o posterior; `-DFUIN_WITH_SFTP=OFF` lo deja fuera.
 
-`FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` solo se compilan la capa de plataforma y los tests que no necesitan la aplicación, hasta que lleguen los backends nativos.
+`FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` se sigue compilando el `fuin` de línea de comandos (`--version`, `--mcp`, `--context`); la interfaz (`fuin-gui`) sigue necesitando KIO hasta que lleguen el resto de backends nativos.
 
 `FUIN_BUILD_TESTS` está desactivada por defecto y los tests nunca se instalan. Sin bus de sesión D-Bus se omite el
 test de renombrado.
@@ -72,6 +72,8 @@ fuin --reveal ~/datos.csv       # abrir su carpeta y seleccionarlo
 fuin --context . | wl-copy      # paquete de contexto al portapapeles
 claude mcp add --scope user fuin -- fuin --mcp   # conectar Claude Code
 ```
+
+`fuin` es un comando pequeño que solo enlaza Qt Core: responde él mismo a `--version`, `--mcp` y `--context` (unos 1,7 ms y 11 MiB en `--version`) y cede el sitio a `fuin-gui` para todo lo demás, incluido `--portal`. `fuin-gui` se instala en `libexec/fuin/`; hay que instalar los dos. El QML se compila en el momento de construir; los ajustes, los diálogos sencillos y la vista de columnas se crean la primera vez que se abren. El objetivo de 80 ms hasta el primer fotograma aún no se cumple (unos 138–151 ms en la máquina de referencia).
 
 ### Selector de archivos del sistema (portal)
 
