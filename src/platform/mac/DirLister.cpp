@@ -41,8 +41,8 @@ public:
         , m_ready(std::move(ready))
     {
         const CFStringRef dir = path.toCFString();
-        const CFArrayRef paths =
-            CFArrayCreate(nullptr, reinterpret_cast<const void **>(&dir), 1, &kCFTypeArrayCallBacks);
+        const void *values[] = {dir};
+        const CFArrayRef paths = CFArrayCreate(nullptr, values, 1, &kCFTypeArrayCallBacks);
         FSEventStreamContext ctx{0, this, nullptr, nullptr, nullptr};
         // 50 ms of latency lets FSEvents merge a burst before DirLister's own settling.
         m_stream = FSEventStreamCreate(nullptr, &FsEventsWatch::callback, &ctx, paths, kFSEventStreamEventIdSinceNow,

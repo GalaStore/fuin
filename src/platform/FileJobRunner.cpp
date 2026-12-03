@@ -214,6 +214,14 @@ std::error_code copyData(const Loc &src, const Loc &dst, const std::function<boo
 void copyAttributes(const Loc &src, const fs::file_status &st, const Loc &dst)
 {
     using namespace std::chrono;
+    // libc++ has no clock_cast, and MSVC's file_clock no to_sys or from_sys.
+#ifdef _LIBCPP_VERSION
+    const auto toSys = [](fs::file_time_type t) { return file_clock::to_sys(t); };
+    const auto fromSys = [](sys_seconds t) { return file_clock::from_sys(t); };
+#else
+    const auto toSys = [](fs::file_time_type t) { return clock_cast<system_clock>(t); };
+    const auto fromSys = [](sys_seconds t) { return clock_cast<file_clock>(t); };
+#endif
     std::error_code ec;
     if (!src.fs && !dst.fs) {
         fs::permissions(dst.path, st.permissions(), ec);
@@ -227,14 +235,14 @@ void copyAttributes(const Loc &src, const fs::file_status &st, const Loc &dst)
         src.fs->lstat(src.remote(), rst);
         mtime = rst.mtime;
     } else if (const auto time = fs::last_write_time(src.path, ec); !ec) {
-        mtime = duration_cast<seconds>(clock_cast<system_clock>(time).time_since_epoch()).count();
+        mtime = duration_cast<seconds>(toSys(time).time_since_epoch()).count();
     }
     if (dst.fs) {
         dst.fs->setAttributes(dst.remote(), st.permissions(), mtime);
         return;
     }
     fs::permissions(dst.path, st.permissions(), ec);
-    fs::last_write_time(dst.path, clock_cast<file_clock>(sys_seconds(seconds(mtime))), ec);
+    fs::last_write_time(dst.path, fromSys(sys_seconds(seconds(mtime))), ec);
 }
 
 // What a NativeJob (UI thread) and its worker thread share.
