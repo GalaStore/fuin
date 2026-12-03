@@ -95,8 +95,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   string logic, and `tst_paths` checks the POSIX and the Windows rules on every OS. The Windows parts are written but
   not compiled yet ([#27](https://github.com/GalaStore/fuin/issues/27)).
 
+- `bench_startup` (label `bench`) times `fuin --version` and `fuin --mcp`, counts the libraries `fuin` links, and opens
+  the GUI offscreen on a small folder with `HOME` and the XDG folders in a temporary folder: time to the first frame
+  and RSS and mapped libraries once idle. It fails when `--version` takes 10 ms or 15 MiB or more, or the first frame
+  80 ms or more ([#30](https://github.com/GalaStore/fuin/issues/30)).
+
 ### Changed
 
+- Start-up: `fuin` is now a small command line that links Qt Core only. It answers `--version`, `--mcp` and
+  `--context` itself and replaces itself with the GUI, `fuin-gui`, for everything else, so `fuin --version` maps 22
+  libraries instead of 123 and takes 1.7 ms and 11 MiB instead of 31 ms and 96 MiB (`--mcp` answering initialize:
+  1.8 ms and 13 MiB instead of 21 ms and 89 MiB). `fuin-gui` is installed to `libexec/fuin/`; packagers must install
+  both, and `fuin` finds it there or next to itself in a build tree. `FUIN_WITH_KIO=OFF` now builds `fuin` too. The
+  MCP server talks to a running window over a plain Unix socket instead of QtNetwork, and the preview reads image
+  sizes (PNG, JPEG, GIF, BMP, WebP) from the file header instead of through Qt's image plugins. The QML is compiled
+  ahead of time in a QML module, and the settings, the simple dialogs and the columns view are built on first use.
+  The window icon is set after the first frame, and the clipboard count uses the icon font instead of `⧉` and `✂`,
+  which made fontconfig search every font. Opening a folder offscreen on the reference machine (Ryzen 7 9800X3D),
+  the first frame comes after 138 ms instead of 154 ms, and the idle window uses 122 MiB instead of 128 MiB (with the
+  NVIDIA GLX library forced through `__GLX_VENDOR_LIBRARY_NAME`: 151 ms instead of 164 ms, 162 MiB instead of
+  166 MiB). The 80 ms first frame target is not met yet ([#30](https://github.com/GalaStore/fuin/issues/30)).
 - KIO, KService and Solid are no longer used outside `src/platform/kio/`: `FolderModel`, `FileOps`, `PlacesModel`,
   the default apps page and the thumbnail provider go through the platform interfaces. Behaviour is unchanged
   ([#16](https://github.com/GalaStore/fuin/issues/16)).

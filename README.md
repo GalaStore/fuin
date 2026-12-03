@@ -79,7 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
 | `FUIN_WITH_SFTP` | `ON` | `sftp://` through libssh if libssh ≥ 0.11 is found; without it, or with `-DFUIN_WITH_SFTP=OFF`, SFTP is left out |
-| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
+| `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO) through the platform layer; forced `OFF` elsewhere. With `OFF` the command-line `fuin` (`--version`, `--mcp`, `--context`) still builds; the GUI (`fuin-gui`) needs KIO until the remaining backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
 
@@ -106,6 +106,8 @@ fuin --context [--format markdown|xml] paths… | wl-copy   # context pack to st
 fuin --mcp                    # MCP server on stdio
 fuin --portal                 # file chooser portal backend (started by D-Bus, not by hand)
 ```
+
+`fuin` is a small Qt-Core-only command line: it answers `--version`, `--mcp` and `--context` itself (about 1.7 ms and 11 MiB for `--version`) and hands over (`execv`) to `fuin-gui` for everything else, including `--portal`. `fuin-gui` is installed to `libexec/fuin/` (or sits next to `fuin` in a build tree); packagers must install both. The desktop file and the portal service still start `fuin`. The QML is compiled ahead of time; settings, simple dialogs and the columns view are built on first use. `bench_startup` tracks `--version`, `--mcp`, linked libraries and time to the first frame (the 80 ms first-frame target is not met yet: about 138–151 ms on the reference machine).
 
 ### Connect an agent (MCP)
 
@@ -210,16 +212,16 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, KFileItem,
-all behind the platform layer; local folders are listed, watched, copied, searched and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs; Parquet footers are read in house, with optional DuckDB at run time for the first rows), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+all behind the platform layer; local folders are listed, watched, copied, searched and trashed natively, thumbnails are native with the freedesktop.org cache, path roots, breadcrumbs and name rules live in `src/platform/Paths.h`, drives come from UDisks2/`QStorageInfo`, `sftp://` goes through libssh, KIO serves other remote URLs; Parquet footers are read in house, with optional DuckDB at run time for the first rows), QML for the UI (compiled ahead of time). The command-line `fuin` links only Qt Core and lives in `src/app/main.cpp`; the window is a separate `fuin-gui`. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
-src/app      Config, Theme (M3 roles + live reload), AppInfo
+src/app      Config, Theme (M3 roles + live reload), AppInfo; command-line `fuin` (Qt Core only)
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails, Search (in-process name and content search)
 src/platform interfaces for listing, file jobs, trash, recents, launching, default apps, drives, thumbnails; Paths (POSIX and Windows roots, breadcrumbs and name rules); native folder listers, watchers, file-operation engines, trash, recents, volumes, default apps, thumbnails and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON, in-house Parquet footer, optional DuckDB rows, safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)
-qml/         the interface
+qml/         the interface (AOT-compiled into fuin-gui; settings, simple dialogs and the columns view are lazy)
 ```
 
 ## Roadmap

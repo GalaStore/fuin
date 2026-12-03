@@ -13,28 +13,6 @@
 
 using namespace Qt::StringLiterals;
 
-QJsonObject IpcClient::request(const QJsonObject &req, int timeoutMs)
-{
-    QLocalSocket s;
-    s.connectToServer(Config::socketPath());
-    if (!s.waitForConnected(400))
-        return {};
-    s.write(QJsonDocument(req).toJson(QJsonDocument::Compact) + '\n');
-    s.flush();
-    QByteArray buf;
-    while (!buf.contains('\n')) {
-        if (!s.waitForReadyRead(timeoutMs))
-            break;
-        buf += s.readAll();
-    }
-    return QJsonDocument::fromJson(buf.trimmed()).object();
-}
-
-bool IpcClient::isRunning()
-{
-    return request({{u"cmd"_s, u"ping"_s}}, 800).value(u"ok"_s).toBool();
-}
-
 IpcServer::IpcServer(FileOps *ops, QObject *parent)
     : QObject(parent)
     , m_ops(ops)

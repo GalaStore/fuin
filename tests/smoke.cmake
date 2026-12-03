@@ -44,6 +44,13 @@ if(MODE STREQUAL "version")
     if(NOT rc EQUAL 0 OR NOT out STREQUAL "fuin ${VERSION}")
         message(FATAL_ERROR "fuin --version: exit ${rc}, expected 'fuin ${VERSION}', got '${out}'\n${err}")
     endif()
+    # The command line must start without the GUI's libraries; glibc's loader lists what it maps.
+    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        execute_process(COMMAND ${CMAKE_COMMAND} -E env LD_TRACE_LOADED_OBJECTS=1 "${FUIN}" OUTPUT_VARIABLE libs)
+        foreach(lib Qt6Gui Qt6Qml Qt6Quick Qt6Widgets Qt6Network Qt6DBus KF6)
+            expect_lacks("fuin's libraries" "${libs}" "lib${lib}")
+        endforeach()
+    endif()
 
 elseif(MODE STREQUAL "context")
     foreach(format markdown xml)

@@ -2,7 +2,7 @@
 #include "McpServer.h"
 #include "../app/Config.h"
 #include "../fs/Search.h"
-#include "../ipc/Ipc.h"
+#include "../ipc/IpcClient.h"
 #include "../preview/Inspector.h"
 #include "ContextPacker.h"
 #include "SecretGuard.h"

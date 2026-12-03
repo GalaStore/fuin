@@ -29,6 +29,10 @@ QVariantMap inspectSafetensors(const QString &path);
 QVariantMap inspectGguf(const QString &path);
 QVariantMap inspectOnnx(const QString &path);
 QVariantMap inspectFolder(const QString &path);
+// Size and format from the header of a PNG, JPEG, GIF, BMP or WebP file, so the command line needs no Qt GUI.
+QVariantMap inspectImage(const QString &path);
+// Other image formats (SVG, TIFF, ...); the GUI sets it to QImageReader.
+inline QVariantMap (*imageFallback)(const QString &path) = nullptr;
 
 QString humanCount(double n); // 7.24 B, 13.1 M ...
 }

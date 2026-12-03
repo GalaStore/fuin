@@ -83,7 +83,7 @@ ApplicationWindow {
     if (a.context) copyContext(a.context)
     if (a.key) keysDlg.open()
     if (a.settings !== undefined) openSettings(a.settings)
-    if (a.settingsSection) settingsDlg.section = a.settingsSection
+    if (a.settingsSection) { settingsDlg.active = true; settingsDlg.item.section = a.settingsSection }
     if (a.settingsFilter !== undefined) DefaultApps.filter = a.settingsFilter
     if (a.setDefault) DefaultApps.setDefault(a.setDefault[0], a.setDefault[1])
     if (a.closeSettings) settingsDlg.close()
@@ -293,8 +293,12 @@ ApplicationWindow {
                : qsTr("%1 items").arg(G.count(pane.model.count)))
               + (pane.model.selectionCount > 0 ? "  ·  " + qsTr("%1 selected").arg(pane.model.selectionCount) + (pane.model.selectionSize > 0 ? " · " + G.size(pane.model.selectionSize) : "") : "")
       }
-      Txt { visible: FileOps.clipboardCount > 0; dim: true; font.pointSize: 8.5; anchors.verticalCenter: parent.verticalCenter
-            text: (FileOps.clipboardCut ? "✂ " : "⧉ ") + qsTr("%1 on the clipboard").arg(FileOps.clipboardCount) }
+      // Icon glyphs: ⧉ and ✂ are in almost no font, and fontconfig's fallback search for them slows every start.
+      Row {
+        visible: FileOps.clipboardCount > 0; spacing: 4; anchors.verticalCenter: parent.verticalCenter
+        Icon { text: FileOps.clipboardCut ? "content_cut" : "content_copy"; size: 10; color: Theme.textDim; anchors.verticalCenter: parent.verticalCenter }
+        Txt { dim: true; font.pointSize: 8.5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%1 on the clipboard").arg(FileOps.clipboardCount) }
+      }
       Txt { visible: Ipc.pendingConfirmations > 0; font.pointSize: 8.5; color: Theme.tertiary; anchors.verticalCenter: parent.verticalCenter; text: qsTr("An agent is waiting for confirmation") }
     }
     Row {
@@ -330,31 +334,39 @@ ApplicationWindow {
 
   // ---------------------------------------------------------------- overlays
   CtxMenu { id: ctx }
-  SettingsDialog { id: settingsDlg; onClosed: if (appWin.pane) appWin.pane.focusView() }
+  Lazy {
+    id: settingsDlg
+    sourceComponent: SettingsDialog { onClosed: if (appWin.pane) appWin.pane.focusView() }
+    function show(mime) { active = true; item.show(mime) }
+  }
   Toast { id: toaster }
 
-  Modal {
+  Lazy {
     id: delDlg
     property var urls: []
-    title: qsTr("Delete permanently?"); icon: "delete_forever"
-    Txt { width: parent.width; wrapMode: Text.Wrap; text: delDlg.urls.length === 1 ? qsTr("«%1» will be deleted without going through the trash. This cannot be undone.").arg(decodeURIComponent(String(delDlg.urls[0]).split("/").pop()))
-                                                                              : qsTr("%1 items will be deleted without going through the trash. This cannot be undone.").arg(delDlg.urls.length) }
-    buttons: [
-      Btn { kind: "text"; text: qsTr("Cancel"); onClicked: delDlg.close() },
-      Btn { kind: "danger"; icon: "delete_forever"; text: qsTr("Delete"); onClicked: { FileOps.deleteForever(delDlg.urls); delDlg.close() } }
-    ]
-    onOpened: delBtnFocus.forceActiveFocus()
-    Item { id: delBtnFocus; focus: true; Keys.onReturnPressed: { FileOps.deleteForever(delDlg.urls); delDlg.close() } }
-    onClosed: if (appWin.pane) appWin.pane.focusView()
+    sourceComponent: Modal {
+      title: qsTr("Delete permanently?"); icon: "delete_forever"
+      Txt { width: parent.width; wrapMode: Text.Wrap; text: delDlg.urls.length === 1 ? qsTr("«%1» will be deleted without going through the trash. This cannot be undone.").arg(decodeURIComponent(String(delDlg.urls[0]).split("/").pop()))
+                                                                                : qsTr("%1 items will be deleted without going through the trash. This cannot be undone.").arg(delDlg.urls.length) }
+      buttons: [
+        Btn { kind: "text"; text: qsTr("Cancel"); onClicked: delDlg.close() },
+        Btn { kind: "danger"; icon: "delete_forever"; text: qsTr("Delete"); onClicked: { FileOps.deleteForever(delDlg.urls); delDlg.close() } }
+      ]
+      onOpened: delBtnFocus.forceActiveFocus()
+      Item { id: delBtnFocus; focus: true; Keys.onReturnPressed: { FileOps.deleteForever(delDlg.urls); delDlg.close() } }
+      onClosed: if (appWin.pane) appWin.pane.focusView()
+    }
   }
-  Modal {
+  Lazy {
     id: emptyDlg
-    title: qsTr("Empty the trash?"); icon: "delete_sweep"
-    Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("All items in the trash will be deleted forever.") }
-    buttons: [
-      Btn { kind: "text"; text: qsTr("Cancel"); onClicked: emptyDlg.close() },
-      Btn { kind: "danger"; icon: "delete_sweep"; text: qsTr("Empty"); onClicked: { FileOps.emptyTrash(); emptyDlg.close() } }
-    ]
+    sourceComponent: Modal {
+      title: qsTr("Empty the trash?"); icon: "delete_sweep"
+      Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("All items in the trash will be deleted forever.") }
+      buttons: [
+        Btn { kind: "text"; text: qsTr("Cancel"); onClicked: emptyDlg.close() },
+        Btn { kind: "danger"; icon: "delete_sweep"; text: qsTr("Empty"); onClicked: { FileOps.emptyTrash(); emptyDlg.close() } }
+      ]
+    }
   }
   Modal {
     id: nameDlg
@@ -442,44 +454,50 @@ ApplicationWindow {
     function onConflictChanged() { if (FileOps.conflict.name !== undefined) conflictDlg.open(); else conflictDlg.close() }
   }
   function confirmOverwrite(name, onYes) { overwriteDlg.name = name; overwriteDlg.onYes = onYes; overwriteDlg.open() }
-  Modal {
+  Lazy {
     id: propsDlg
     property var items: []
     readonly property var one: items.length === 1 ? items[0] : null
-    title: one ? one.name : qsTr("%1 items").arg(items.length); icon: "info"
-    Repeater {
-      model: propsDlg.one ? [
-        [qsTr("Type"), propsDlg.one.mimeComment + "  (" + propsDlg.one.mimeType + ")"],
-        [qsTr("Location"), propsDlg.one.location],
-        [qsTr("Size"), propsDlg.one.isDir ? "—" : qsTr("%1  (%2 bytes)").arg(G.size(propsDlg.one.size)).arg(G.count(propsDlg.one.size))],
-        [qsTr("Modified"), new Date(propsDlg.one.mtime).toLocaleString(Qt.locale())],
-        [qsTr("Link"), propsDlg.one.isLink ? qsTr("Yes") : qsTr("No")],
-        ["Git", propsDlg.one.gitBranch ? propsDlg.one.gitBranch + (propsDlg.one.gitDirty ? " · " + qsTr("%1 changes").arg(propsDlg.one.gitDirty) : "") : "—"]
-      ] : [[qsTr("Total"), qsTr("%1 (not counting folders)").arg(G.size(propsDlg.items.reduce((a, b) => a + (b.isDir ? 0 : b.size), 0)))]]
-      Row {
-        required property var modelData
-        spacing: 12
-        Txt { width: 100; text: modelData[0]; dim: true; font.pointSize: 9.5 }
-        Txt { width: propsDlg.width - 160; text: modelData[1]; font.pointSize: 9.5; wrapMode: Text.WrapAnywhere }
+    sourceComponent: Modal {
+      id: props
+      title: propsDlg.one ? propsDlg.one.name : qsTr("%1 items").arg(propsDlg.items.length); icon: "info"
+      Repeater {
+        model: propsDlg.one ? [
+          [qsTr("Type"), propsDlg.one.mimeComment + "  (" + propsDlg.one.mimeType + ")"],
+          [qsTr("Location"), propsDlg.one.location],
+          [qsTr("Size"), propsDlg.one.isDir ? "—" : qsTr("%1  (%2 bytes)").arg(G.size(propsDlg.one.size)).arg(G.count(propsDlg.one.size))],
+          [qsTr("Modified"), new Date(propsDlg.one.mtime).toLocaleString(Qt.locale())],
+          [qsTr("Link"), propsDlg.one.isLink ? qsTr("Yes") : qsTr("No")],
+          ["Git", propsDlg.one.gitBranch ? propsDlg.one.gitBranch + (propsDlg.one.gitDirty ? " · " + qsTr("%1 changes").arg(propsDlg.one.gitDirty) : "") : "—"]
+        ] : [[qsTr("Total"), qsTr("%1 (not counting folders)").arg(G.size(propsDlg.items.reduce((a, b) => a + (b.isDir ? 0 : b.size), 0)))]]
+        Row {
+          required property var modelData
+          spacing: 12
+          Txt { width: 100; text: modelData[0]; dim: true; font.pointSize: 9.5 }
+          Txt { width: props.width - 160; text: modelData[1]; font.pointSize: 9.5; wrapMode: Text.WrapAnywhere }
+        }
       }
+      buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: propsDlg.close() } ]
     }
-    buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: propsDlg.close() } ]
   }
-  Modal {
+  Lazy {
     id: agentDlg
     property string reqId: ""
     property string detail: ""
     property string client: ""
-    title: qsTr("An agent wants to make a change"); icon: "smart_toy"
-    closePolicy: Popup.NoAutoClose
-    Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("%1 requests:").arg(agentDlg.client || qsTr("An MCP agent")); dim: true }
-    Rectangle { width: parent.width; height: adt.implicitHeight + 20; radius: 12; color: Theme.containerLowest
-      Txt { id: adt; x: 12; y: 10; width: parent.width - 24; text: agentDlg.detail; mono: true; font.pointSize: 9; wrapMode: Text.WrapAnywhere } }
-    Txt { width: parent.width; wrapMode: Text.Wrap; font.pointSize: 9; dim: true; text: qsTr("You can undo it with Ctrl+Z.") }
-    buttons: [
-      Btn { kind: "text"; text: qsTr("Reject"); onClicked: { Ipc.resolve(agentDlg.reqId, false); agentDlg.close() } },
-      Btn { kind: "filled"; icon: "check"; text: qsTr("Allow"); onClicked: { Ipc.resolve(agentDlg.reqId, true); agentDlg.close() } }
-    ]
+    property string title: qsTr("An agent wants to make a change")
+    sourceComponent: Modal {
+      title: agentDlg.title; icon: "smart_toy"
+      closePolicy: Popup.NoAutoClose
+      Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("%1 requests:").arg(agentDlg.client || qsTr("An MCP agent")); dim: true }
+      Rectangle { width: parent.width; height: adt.implicitHeight + 20; radius: 12; color: Theme.containerLowest
+        Txt { id: adt; x: 12; y: 10; width: parent.width - 24; text: agentDlg.detail; mono: true; font.pointSize: 9; wrapMode: Text.WrapAnywhere } }
+      Txt { width: parent.width; wrapMode: Text.Wrap; font.pointSize: 9; dim: true; text: qsTr("You can undo it with Ctrl+Z.") }
+      buttons: [
+        Btn { kind: "text"; text: qsTr("Reject"); onClicked: { Ipc.resolve(agentDlg.reqId, false); agentDlg.close() } },
+        Btn { kind: "filled"; icon: "check"; text: qsTr("Allow"); onClicked: { Ipc.resolve(agentDlg.reqId, true); agentDlg.close() } }
+      ]
+    }
   }
   function askAgent(id, title, detail, client) {
     agentDlg.reqId = id; agentDlg.title = title ? qsTranslate("McpServer", title) : qsTr("An agent wants to make a change"); agentDlg.detail = detail; agentDlg.client = client
@@ -529,29 +547,33 @@ ApplicationWindow {
     secretDlg.reqId = id; secretDlg.title = host; secretDlg.prompt = prompt
     secretDlg.open(); appWin.raise(); appWin.requestActivate()
   }
-  Modal {
+  Lazy {
     id: keysDlg
-    title: qsTr("Keyboard shortcuts"); icon: "keyboard"
-    Grid {
-      columns: 2; columnSpacing: 18; rowSpacing: 5
-      Repeater {
-        model: ["Ctrl+L", qsTr("Edit path"), "Ctrl+F", qsTr("Search (recursive)"), qsTr("Typing"), qsTr("Filter as you type"), "Ctrl+T / Ctrl+W", qsTr("Open / close tab"),
-                "Ctrl+Tab", qsTr("Next tab"), "F3", qsTr("Split view"), "F5 / F6", qsTr("Copy / move to the other pane"), qsTr("F9 · Space"), qsTr("Preview"),
-                "Ctrl+I", qsTr("AI panel"), qsTr("Ctrl+Shift+I"), qsTr("Copy AI context"), "F2", qsTr("Rename"), qsTr("Del"), qsTr("Move to trash"),
-                qsTr("Shift+Del"), qsTr("Delete permanently"), "Ctrl+Z", qsTr("Undo"), "Ctrl+H", qsTr("Hidden files"), "Ctrl+1/2/3", qsTr("Grid / list / columns"),
-                qsTr("Ctrl+Shift+N"), qsTr("New folder"), qsTr("Ctrl+Shift+C"), qsTr("Copy path"), "Ctrl+Alt+T", qsTr("Terminal here"), "Alt+←/→/↑", qsTr("Back / forward / up"), "Ctrl+,", qsTr("Settings")]
-        Txt { required property string modelData; required property int index; text: modelData; mono: index % 2 === 0; font.pointSize: 9; color: index % 2 === 0 ? Theme.primary : Theme.textMain }
+    sourceComponent: Modal {
+      title: qsTr("Keyboard shortcuts"); icon: "keyboard"
+      Grid {
+        columns: 2; columnSpacing: 18; rowSpacing: 5
+        Repeater {
+          model: ["Ctrl+L", qsTr("Edit path"), "Ctrl+F", qsTr("Search (recursive)"), qsTr("Typing"), qsTr("Filter as you type"), "Ctrl+T / Ctrl+W", qsTr("Open / close tab"),
+                  "Ctrl+Tab", qsTr("Next tab"), "F3", qsTr("Split view"), "F5 / F6", qsTr("Copy / move to the other pane"), qsTr("F9 · Space"), qsTr("Preview"),
+                  "Ctrl+I", qsTr("AI panel"), qsTr("Ctrl+Shift+I"), qsTr("Copy AI context"), "F2", qsTr("Rename"), qsTr("Del"), qsTr("Move to trash"),
+                  qsTr("Shift+Del"), qsTr("Delete permanently"), "Ctrl+Z", qsTr("Undo"), "Ctrl+H", qsTr("Hidden files"), "Ctrl+1/2/3", qsTr("Grid / list / columns"),
+                  qsTr("Ctrl+Shift+N"), qsTr("New folder"), qsTr("Ctrl+Shift+C"), qsTr("Copy path"), "Ctrl+Alt+T", qsTr("Terminal here"), "Alt+←/→/↑", qsTr("Back / forward / up"), "Ctrl+,", qsTr("Settings")]
+          Txt { required property string modelData; required property int index; text: modelData; mono: index % 2 === 0; font.pointSize: 9; color: index % 2 === 0 ? Theme.primary : Theme.textMain }
+        }
       }
+      buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: keysDlg.close() } ]
     }
-    buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: keysDlg.close() } ]
   }
-  Modal {
+  Lazy {
     id: aboutDlg
-    title: "Fūin " + AppInfo.version; icon: "folder_special"
-    Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("Native file manager (Qt 6 + KDE Frameworks / KIO) with data and model previews, AI context and an MCP server. MIT licence.") }
-    Txt { width: parent.width; wrapMode: Text.Wrap; dim: true; font.pointSize: 9
-          text: qsTr("Colours: %1\nSettings: %2").arg(Theme.colorsSource || qsTr("built-in theme")).arg(Config.configFile) }
-    buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: aboutDlg.close() } ]
+    sourceComponent: Modal {
+      title: "Fūin " + AppInfo.version; icon: "folder_special"
+      Txt { width: parent.width; wrapMode: Text.Wrap; text: qsTr("Native file manager (Qt 6 + KDE Frameworks / KIO) with data and model previews, AI context and an MCP server. MIT licence.") }
+      Txt { width: parent.width; wrapMode: Text.Wrap; dim: true; font.pointSize: 9
+            text: qsTr("Colours: %1\nSettings: %2").arg(Theme.colorsSource || qsTr("built-in theme")).arg(Config.configFile) }
+      buttons: [ Btn { kind: "tonal"; text: qsTr("Close"); onClicked: aboutDlg.close() } ]
+    }
   }
 
   // ---------------------------------------------------------------- shortcuts

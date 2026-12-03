@@ -8,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -335,6 +334,65 @@ quint64 varint(const QByteArray &b, int &i, bool &ok)
 
 // ====================================================================== public
 
+QVariantMap Inspector::inspectImage(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray h = f.read(32);
+    const auto *d = reinterpret_cast<const uchar *>(h.constData());
+    auto image = [](qint64 w, qint64 hgt, const QString &format) {
+        return QVariantMap{{u"width"_s, w}, {u"height"_s, hgt}, {u"format"_s, format}};
+    };
+    if (h.startsWith("\x89PNG\r\n\x1a\n") && h.size() >= 24 && h.mid(12, 4) == "IHDR")
+        return image(qFromBigEndian<quint32>(d + 16), qFromBigEndian<quint32>(d + 20), u"PNG"_s);
+    if ((h.startsWith("GIF87a") || h.startsWith("GIF89a")) && h.size() >= 10)
+        return image(qFromLittleEndian<quint16>(d + 6), qFromLittleEndian<quint16>(d + 8), u"GIF"_s);
+    if (h.startsWith("BM") && h.size() >= 26) {
+        if (qFromLittleEndian<quint32>(d + 14) == 12) // OS/2 BITMAPCOREHEADER
+            return image(qFromLittleEndian<quint16>(d + 18), qFromLittleEndian<quint16>(d + 20), u"BMP"_s);
+        return image(qFromLittleEndian<qint32>(d + 18), qAbs(qint64(qFromLittleEndian<qint32>(d + 22))), u"BMP"_s);
+    }
+    if (h.startsWith("RIFF") && h.mid(8, 4) == "WEBP" && h.size() >= 30) {
+        const QByteArray chunk = h.mid(12, 4);
+        if (chunk == "VP8 ")
+            return image(qFromLittleEndian<quint16>(d + 26) & 0x3fff, qFromLittleEndian<quint16>(d + 28) & 0x3fff, u"WEBP"_s);
+        if (chunk == "VP8L") {
+            const quint32 bits = qFromLittleEndian<quint32>(d + 21);
+            return image((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1, u"WEBP"_s);
+        }
+        if (chunk == "VP8X")
+            return image(1 + (d[24] | d[25] << 8 | d[26] << 16), 1 + (d[27] | d[28] << 8 | d[29] << 16), u"WEBP"_s);
+        return {};
+    }
+    if (!h.startsWith("\xff\xd8"))
+        return {};
+    // JPEG: walk the segments up to the start of frame, past any EXIF or ICC data.
+    f.seek(2);
+    for (int segments = 0; segments < 1000; ++segments) {
+        uchar m[4];
+        if (f.read(reinterpret_cast<char *>(m), 2) != 2 || m[0] != 0xff)
+            return {};
+        while (m[1] == 0xff && f.getChar(reinterpret_cast<char *>(m + 1))) { }
+        if (m[1] == 0x01 || (m[1] >= 0xd0 && m[1] <= 0xd7))
+            continue;
+        if (f.read(reinterpret_cast<char *>(m + 2), 2) != 2)
+            return {};
+        const int len = qFromBigEndian<quint16>(m + 2);
+        if (len < 2)
+            return {};
+        if (m[1] >= 0xc0 && m[1] <= 0xcf && m[1] != 0xc4 && m[1] != 0xc8 && m[1] != 0xcc) {
+            uchar sof[5];
+            if (f.read(reinterpret_cast<char *>(sof), 5) != 5)
+                return {};
+            return image(qFromBigEndian<quint16>(sof + 3), qFromBigEndian<quint16>(sof + 1), u"JPEG"_s);
+        }
+        if (!f.seek(f.pos() + len - 2))
+            return {};
+    }
+    return {};
+}
+
 QString Inspector::humanCount(double n)
 {
     if (n >= 1e12)
@@ -381,9 +439,10 @@ QVariantMap Inspector::inspect(const QString &path, const Options &opts)
         out = {{u"kind"_s, u"model"_s}, {u"format"_s, u"pickle"_s},
                {u"fields"_s, QVariantList{pair(QCoreApplication::translate("Inspector", "Format"), u"PyTorch / pickle"_s), pair(QCoreApplication::translate("Inspector", "Note"), QCoreApplication::translate("Inspector", "Not deserialized: a pickle can run code. Prefer .safetensors."))}}};
     } else if (mime.startsWith("image/"_L1)) {
-        QImageReader r(path);
-        const QSize s = r.size();
-        out = {{u"kind"_s, u"image"_s}, {u"width"_s, s.width()}, {u"height"_s, s.height()}, {u"format"_s, QString::fromLatin1(r.format()).toUpper()}};
+        out = inspectImage(path);
+        if (out.isEmpty() && imageFallback)
+            out = imageFallback(path);
+        out.insert(u"kind"_s, u"image"_s);
     } else if (mime.startsWith("video/"_L1) || mime.startsWith("audio/"_L1) || mime == "application/pdf"_L1) {
         out = {{u"kind"_s, mime.startsWith("video/"_L1) ? u"video"_s : mime.startsWith("audio/"_L1) ? u"audio"_s : u"pdf"_s}};
     } else {

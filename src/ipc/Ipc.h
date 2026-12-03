@@ -4,6 +4,8 @@
 // one JSON line per request.
 #pragma once
 
+#include "IpcClient.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -13,13 +15,6 @@
 
 class QLocalSocket;
 class FileOps;
-
-namespace IpcClient
-{
-// Sends one request to the running GUI; returns {} when no instance is running.
-QJsonObject request(const QJsonObject &req, int timeoutMs = 3000);
-bool isRunning();
-}
 
 class IpcServer : public QObject
 {

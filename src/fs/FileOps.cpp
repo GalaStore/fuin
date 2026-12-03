@@ -480,5 +480,5 @@ void FileOps::openInEditor(const QString &path)
 
 void FileOps::openInFileManagerWindow(const QString &url)
 {
-    QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--new-window"), url});
+    QProcess::startDetached(QCoreApplication::arguments().constFirst(), {QStringLiteral("--new-window"), url});
 }
