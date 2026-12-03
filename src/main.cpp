@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Fūin — a keyboard-first, AI-aware file manager built on KDE Frameworks KIO and Qt Quick.
-#include "ai/ContextPacker.h"
+#include "ai/ContextPack.h"
 #include "ai/McpServer.h"
 #include "ai/SecretGuard.h"
 #include "app/AppInfo.h"
