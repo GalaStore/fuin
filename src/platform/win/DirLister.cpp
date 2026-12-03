@@ -86,7 +86,7 @@ public:
         if (n == 0)
             c.relist = true; // the system's buffer overflowed
         QString renamedFrom;
-        for (const char *p = m_buf; n;) {
+        for (const char *p = reinterpret_cast<const char *>(m_buf); n;) {
             const auto *info = reinterpret_cast<const FILE_NOTIFY_INFORMATION *>(p);
             const QString name = QString::fromWCharArray(info->FileName, int(info->FileNameLength / sizeof(wchar_t)));
             c.names.insert(name);
@@ -119,7 +119,7 @@ private:
     OVERLAPPED m_ov{};
     QWinEventNotifier m_notifier;
     bool m_armed = false;
-    alignas(DWORD) char m_buf[64 * 1024]; // the most a network share returns
+    DWORD m_buf[16 * 1024]; // 64 KiB, the most a network share returns, DWORD-aligned as the records need
 };
 
 }

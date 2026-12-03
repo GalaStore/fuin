@@ -26,7 +26,8 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControl
 qt_standard_project_setup(REQUIRES 6.6)
 
 if(MSVC)
-  set(FUIN_WARNING_FLAGS /W4)
+  # C4702 (unreachable code) fires in Qt's own templates once the optimizer inlines them.
+  set(FUIN_WARNING_FLAGS /W4 /wd4702)
 else()
   set(FUIN_WARNING_FLAGS -Wall -Wextra -Wpedantic)
 endif()

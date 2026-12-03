@@ -114,7 +114,7 @@ QString sampleFile(const QString &ext)
     const QString path = QDir::toNativeSeparators(dir.filePath(QStringLiteral("sample") + ext));
     QFile f(path);
     if (!f.exists())
-        f.open(QIODevice::WriteOnly);
+        (void)f.open(QIODevice::WriteOnly);
     return path;
 }
 
