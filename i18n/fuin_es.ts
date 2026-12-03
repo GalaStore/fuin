@@ -1141,7 +1141,7 @@ Ajustes: %2</translation>
 <context>
     <name>FileJobRunner</name>
     <message>
-        <location filename="../src/platform/FileJobRunner.cpp" line="+267"/>
+        <location filename="../src/platform/FileJobRunner.cpp" line="+269"/>
         <source>«%1»: %2</source>
         <translation>«%1»: %2</translation>
     </message>
@@ -1834,7 +1834,7 @@ Ajustes: %2</translation>
 <context>
     <name>Inspector</name>
     <message>
-        <location filename="../src/preview/Inspector.cpp" line="+294"/>
+        <location filename="../src/preview/Inspector.cpp" line="+284"/>
         <source>[%1 items]</source>
         <translation>[%1 elementos]</translation>
     </message>
@@ -1844,7 +1844,7 @@ Ajustes: %2</translation>
         <translation>tipo %1</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+52"/>
         <source>Does not exist</source>
         <translation>No existe</translation>
     </message>
@@ -1855,14 +1855,14 @@ Ajustes: %2</translation>
     </message>
     <message>
         <location line="+23"/>
-        <location line="+304"/>
+        <location line="+179"/>
         <location line="+48"/>
         <location line="+33"/>
         <source>Format</source>
         <translation>Formato</translation>
     </message>
     <message>
-        <location line="-385"/>
+        <location line="-260"/>
         <source>Note</source>
         <translation>Nota</translation>
     </message>
@@ -1902,17 +1902,23 @@ Ajustes: %2</translation>
         <translation>%1 líneas no son objetos JSON</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Built without Parquet support (Apache Arrow).</source>
-        <translation>Compilado sin soporte Parquet (Apache Arrow).</translation>
+        <location filename="../src/preview/Parquet.cpp" line="+687"/>
+        <location line="+129"/>
+        <source>Malformed Parquet footer.</source>
+        <translation>Pie de archivo Parquet mal formado.</translation>
     </message>
     <message>
-        <location line="+111"/>
+        <location line="-120"/>
+        <source>More than %1 schema elements.</source>
+        <translation>Más de %1 elementos en el esquema.</translation>
+    </message>
+    <message>
+        <location line="+100"/>
         <source>Row groups</source>
         <translation>Grupos de filas</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="+1"/>
         <source>Compression</source>
         <translation>Compresión</translation>
     </message>
@@ -1927,7 +1933,17 @@ Ajustes: %2</translation>
         <translation>Versión</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+12"/>
+        <source>Encrypted Parquet files are not supported.</source>
+        <translation>Los archivos Parquet cifrados no son compatibles.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not a Parquet file.</source>
+        <translation>No es un archivo Parquet.</translation>
+    </message>
+    <message>
+        <location filename="../src/preview/Inspector.cpp" line="+11"/>
         <source>Incomplete header</source>
         <translation>Cabecera incompleta</translation>
     </message>

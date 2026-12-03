@@ -11,14 +11,12 @@ class Previewer : public QObject
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(QVariantMap result READ result NOTIFY resultChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(bool parquetSupport READ parquetSupport CONSTANT)
 public:
     explicit Previewer(QObject *parent = nullptr);
     QString source() const { return m_source; }
     void setSource(const QString &s);
     QVariantMap result() const { return m_result; }
     bool busy() const { return m_busy; }
-    bool parquetSupport() const;
     Q_INVOKABLE void reload();
     // SQL snippet to query this data file with DuckDB.
     Q_INVOKABLE QString duckdbSql(const QString &path) const;

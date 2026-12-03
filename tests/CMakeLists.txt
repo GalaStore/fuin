@@ -137,15 +137,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME tst_volumes COMMAND tst_volumes)
 endif()
 
-add_library(fuin_inspector STATIC ${S}/preview/Inspector.cpp)
+add_library(fuin_inspector STATIC ${S}/preview/Inspector.cpp ${S}/preview/Parquet.cpp)
 target_link_libraries(fuin_inspector PUBLIC fuin_core)
-if(FUIN_WITH_PARQUET AND Arrow_FOUND AND Parquet_FOUND)
-    target_link_libraries(fuin_inspector PUBLIC Parquet::parquet_shared Arrow::arrow_shared)
-    target_compile_definitions(fuin_inspector PUBLIC FUIN_HAVE_PARQUET)
-endif()
 
 add_executable(tst_inspector tst_inspector.cpp)
 target_link_libraries(tst_inspector PRIVATE fuin_inspector Qt6::Test)
+target_compile_definitions(tst_inspector PRIVATE FUIN_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME tst_inspector COMMAND tst_inspector)
 
 add_test(NAME release_notes COMMAND ${PROJECT_SOURCE_DIR}/.github/scripts/release-notes.sh 0.1.0 ${PROJECT_SOURCE_DIR}/CHANGELOG.md)

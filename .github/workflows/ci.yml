@@ -16,21 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parquet: [ON, OFF]
-        kio: [ON]
-        include:
-          - parquet: OFF
-            kio: OFF
+        kio: [ON, OFF]
     steps:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja extra-cmake-modules \
             qt6-base qt6-declarative qt6-svg qt6-tools xdg-desktop-portal libssh openssh \
-            $([ "${{ matrix.kio }}" = ON ] && echo kio kcoreaddons syntax-highlighting) \
-            $([ "${{ matrix.parquet }}" = ON ] && echo arrow)
+            $([ "${{ matrix.kio }}" = ON ] && echo kio kcoreaddons syntax-highlighting)
       - uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_WITH_PARQUET=${{ matrix.parquet }} -DFUIN_WITH_KIO=${{ matrix.kio }} -DFUIN_BUILD_TESTS=ON
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_WITH_KIO=${{ matrix.kio }} -DFUIN_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build
       - name: Tests

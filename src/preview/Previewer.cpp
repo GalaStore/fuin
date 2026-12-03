@@ -73,11 +73,6 @@ Previewer::Previewer(QObject *parent)
 {
 }
 
-bool Previewer::parquetSupport() const
-{
-    return Inspector::hasParquet();
-}
-
 void Previewer::setSource(const QString &s)
 {
     if (s == m_source)

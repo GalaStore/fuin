@@ -21,6 +21,7 @@ compile_commands.json
 .env.*
 # local test data and model files
 *.parquet
+!tests/data/*.parquet
 *.gguf
 *.safetensors
 *.onnx

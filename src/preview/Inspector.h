@@ -22,11 +22,11 @@ QVariantMap inspectCsv(const QString &path, QChar delimiter, const Options &opts
 QVariantMap inspectJson(const QString &path, const Options &opts);
 QVariantMap inspectJsonLines(const QString &path, const Options &opts);
 QVariantMap inspectParquet(const QString &path, const Options &opts);
+QVariantMap parquetFooter(const QByteArray &footer, const Options &opts); // Thrift FileMetaData, untrusted
 QVariantMap inspectSafetensors(const QString &path);
 QVariantMap inspectGguf(const QString &path);
 QVariantMap inspectOnnx(const QString &path);
 QVariantMap inspectFolder(const QString &path);
 
-bool hasParquet();
 QString humanCount(double n); // 7.24 B, 13.1 M ...
 }

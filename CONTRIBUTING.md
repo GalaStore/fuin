@@ -10,23 +10,20 @@ cmake --build build && ./build/fuin
 ```
 
 The build must stay warning-free (`-Wall -Wextra -Wpedantic`); CI builds with warnings as errors on Arch Linux,
-with and without Arrow/Parquet, and with `-DFUIN_WITH_KIO=OFF` (platform layer and the backend-free tests, no KDE Frameworks installed).
+with and without `-DFUIN_WITH_KIO=OFF` (platform layer and the backend-free tests, no KDE Frameworks installed).
 `sftp://` needs libssh 0.11 or newer (`pacman -S libssh`); without it the build goes on without SFTP, and
 `-DFUIN_WITH_SFTP=OFF` leaves it out on purpose.
-
-### Arrow soname bumps (Arch Linux)
-
-Arch ships Arrow/Parquet as shared libraries whose soname changes with each major version (`libarrow.so.2500` →
-`libarrow.so.2600`). A `pacman -Syu` that updates `arrow` breaks an existing `fuin` binary; rebuild it
-(`cmake --build build && cmake --install build`) and bump `pkgrel` in `packaging/PKGBUILD` for AUR users.
 
 ## Tests
 
 `-DFUIN_BUILD_TESTS=ON` builds `tests/`: `tst_foldermodel` (QTest, with a fatal `QAbstractItemModelTester`) covers
 listing order, hidden/filter, refresh moves, renames, mass deletes and selection. `tst_inspector` checks the preview
 parsers on small fixtures generated in the test (CSV delimiter sniffing and column statistics, JSON, JSON Lines,
-safetensors, GGUF v2/v3 and ONNX headers, and Parquet footer statistics when built with Arrow, or the "built without
-Parquet" error otherwise). `tst_secretguard` has a positive and a negative case for every secret file name and token
+safetensors, GGUF v2/v3 and ONNX headers). Its Parquet cases read the footers of two small files in `tests/data/`
+(written by DuckDB and by pyarrow, with flat, nested and logical types) and compare schema and statistics with what
+Apache Arrow reported; they also feed the footer reader damaged files, hand-made malformed footers, every truncation
+of the real footers and 20 000 seeded random mutations of them, which must all give an error or a table, never a
+crash. `tst_secretguard` has a positive and a negative case for every secret file name and token
 pattern; token-shaped strings are built at run time so no literal looks like a real key. `tst_config` covers the
 `fuin.conf` accessors behind *Ajustes* (automatic values, empty lists, restoring defaults, change signals) against a
 throwaway config under `~/.qttest`. `tst_icons` checks the bundled icon font against the icons used in the QML. `tst_dragdrop` checks that a file drag reaches a drop area inside its own pane. `tst_terminal` checks the terminal launch arguments of `src/platform/Terminal.cpp`, and `tst_foldermodel` also

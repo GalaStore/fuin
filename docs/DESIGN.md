@@ -28,7 +28,7 @@
  (DirLister+watch)   (native jobs,       (QtConcurrent →
    git badges,        own undo,        Inspector)
    fd search)         clipboard)
-                                        Inspector ── Arrow/Parquet, safetensors, GGUF, ONNX, CSV/JSON
+                                        Inspector ── Parquet footer, safetensors, GGUF, ONNX, CSV/JSON
  McpServer (stdio, headless) ──IPC socket──► IpcServer (GUI): state, reveal, confirmations
 ```
 
@@ -47,7 +47,7 @@
 |---|---|---|---|
 | **Context pack** (selection → Markdown/XML, tree + files, token estimate) | Very high: the most common "AI + files" chore | Low | ✅ shipped (GUI, CLI, MCP) |
 | **MCP server** (current view, list/read/search/inspect, reveal; confirmed writes) | High: agents stop guessing paths, user sees what agents touch | Medium: security | ✅ shipped, read-only by default, roots sandbox, GUI confirmation + undo |
-| **Data-engineer previews** (Parquet/CSV/JSONL schema + stats, DuckDB SQL/open) | High for data work; also feeds context packs with schemas instead of raw data | Low–medium (Arrow optional) | ✅ shipped |
+| **Data-engineer previews** (Parquet/CSV/JSONL schema + stats, DuckDB SQL/open) | High for data work; also feeds context packs with schemas instead of raw data | Low–medium | ✅ shipped |
 | **ML model inspector** (safetensors/GGUF/ONNX headers; HF cache & Ollama places) | Medium–high: "what is this 8 GB file?" | Low (header parsing only) | ✅ shipped |
 | **Secret guard** (.env/keys/tokens badges; never sent to AI) | High as a safety net for the two features above | Low | ✅ shipped |
 | **Ask your files** (semantic search, local embeddings) | High, but only once indexed | High: indexing, storage, battery | 🧪 designed below, flag off |

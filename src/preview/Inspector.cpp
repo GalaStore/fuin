@@ -19,16 +19,6 @@
 #include <cstring>
 #include <map>
 
-#ifdef FUIN_HAVE_PARQUET
-#include <arrow/api.h>
-#include <arrow/io/file.h>
-#include <arrow/util/compression.h>
-#include <parquet/arrow/reader.h>
-#include <parquet/file_reader.h>
-#include <parquet/metadata.h>
-#include <parquet/statistics.h>
-#endif
-
 using namespace Qt::StringLiterals;
 
 namespace {
@@ -358,15 +348,6 @@ QString Inspector::humanCount(double n)
     return QString::number(qint64(n));
 }
 
-bool Inspector::hasParquet()
-{
-#ifdef FUIN_HAVE_PARQUET
-    return true;
-#else
-    return false;
-#endif
-}
-
 QVariantMap Inspector::inspect(const QString &path, const Options &opts)
 {
     const QFileInfo fi(path);
@@ -542,131 +523,6 @@ QVariantMap Inspector::inspectJsonLines(const QString &path, const Options &opts
     if (bad)
         t.insert(u"warning"_s, QCoreApplication::translate("Inspector", "%1 lines are not JSON objects").arg(bad));
     return t;
-}
-
-QVariantMap Inspector::inspectParquet(const QString &path, const Options &opts)
-{
-#ifndef FUIN_HAVE_PARQUET
-    Q_UNUSED(path)
-    Q_UNUSED(opts)
-    return error(QCoreApplication::translate("Inspector", "Built without Parquet support (Apache Arrow)."));
-#else
-    try {
-        auto infile = arrow::io::ReadableFile::Open(path.toStdString());
-        if (!infile.ok())
-            return error(QString::fromStdString(infile.status().ToString()));
-        std::unique_ptr<parquet::ParquetFileReader> pf = parquet::ParquetFileReader::Open(*infile);
-        std::shared_ptr<parquet::FileMetaData> md = pf->metadata();
-        const int ncols = md->num_columns();
-        const int nrg = md->num_row_groups();
-
-        parquet::ArrowReaderProperties props;
-        props.set_batch_size(opts.maxRows);
-        auto made = parquet::arrow::FileReader::Make(arrow::default_memory_pool(), std::move(pf), props);
-        if (!made.ok())
-            return error(QString::fromStdString(made.status().ToString()));
-        std::unique_ptr<parquet::arrow::FileReader> reader = std::move(*made);
-        std::shared_ptr<arrow::Schema> schema;
-        if (auto st = reader->GetSchema(&schema); !st.ok())
-            return error(QString::fromStdString(st.ToString()));
-
-        // Column statistics from the footer (exact, no data scan). Arrow fields map 1:1 to leaf
-        // columns only for flat schemas; nested columns just show their type.
-        const bool flat = schema->num_fields() == ncols;
-        QVariantList columns;
-        for (int c = 0; c < schema->num_fields() && c < opts.maxColumns; ++c) {
-            const auto &field = schema->field(c);
-            QVariantMap col{{u"name"_s, QString::fromStdString(field->name())},
-                            {u"type"_s, QString::fromStdString(field->type()->ToString())},
-                            {u"nullable"_s, field->nullable()}};
-            if (flat) {
-                qint64 nulls = 0;
-                bool haveNulls = false, numeric = arrow::is_numeric(field->type()->id());
-                QString minS, maxS;
-                double minD = 0, maxD = 0;
-                bool haveMinMax = false;
-                for (int rg = 0; rg < nrg; ++rg) {
-                    auto chunk = md->RowGroup(rg)->ColumnChunk(c);
-                    if (!chunk->is_stats_set())
-                        continue;
-                    auto stats = chunk->statistics();
-                    if (!stats)
-                        continue;
-                    if (stats->HasNullCount()) {
-                        nulls += stats->null_count();
-                        haveNulls = true;
-                    }
-                    if (!stats->HasMinMax())
-                        continue;
-                    std::shared_ptr<arrow::Scalar> mn, mx;
-                    if (!parquet::arrow::StatisticsAsScalars(*stats, &mn, &mx).ok() || !mn || !mx)
-                        continue;
-                    const QString a = QString::fromStdString(mn->ToString()), b = QString::fromStdString(mx->ToString());
-                    if (numeric) {
-                        const double da = a.toDouble(), db = b.toDouble();
-                        if (!haveMinMax || da < minD) {
-                            minD = da;
-                            minS = a;
-                        }
-                        if (!haveMinMax || db > maxD) {
-                            maxD = db;
-                            maxS = b;
-                        }
-                    } else {
-                        if (!haveMinMax || a < minS)
-                            minS = a;
-                        if (!haveMinMax || b > maxS)
-                            maxS = b;
-                    }
-                    haveMinMax = true;
-                }
-                if (haveNulls)
-                    col.insert(u"nulls"_s, double(nulls));
-                if (haveMinMax) {
-                    col.insert(u"min"_s, minS.left(40));
-                    col.insert(u"max"_s, maxS.left(40));
-                }
-            }
-            columns << col;
-        }
-
-        QVariantList rows;
-        auto rbr = reader->GetRecordBatchReader();
-        if (rbr.ok()) {
-            std::shared_ptr<arrow::RecordBatch> batch;
-            if ((*rbr)->ReadNext(&batch).ok() && batch) {
-                const int nc = qMin(batch->num_columns(), opts.maxColumns);
-                for (int64_t r = 0; r < batch->num_rows() && r < opts.maxRows; ++r) {
-                    QVariantList vr;
-                    for (int c = 0; c < nc; ++c) {
-                        auto sc = batch->column(c)->GetScalar(r);
-                        if (!sc.ok() || !(*sc)->is_valid)
-                            vr << QVariant();
-                        else
-                            vr << QString::fromStdString((*sc)->ToString()).left(300);
-                    }
-                    rows << QVariant(vr);
-                }
-            }
-        }
-
-        QString compression;
-        if (nrg > 0 && ncols > 0)
-            compression = QString::fromStdString(arrow::util::Codec::GetCodecAsString(md->RowGroup(0)->ColumnChunk(0)->compression()));
-        return {{u"kind"_s, u"table"_s},
-                {u"format"_s, u"parquet"_s},
-                {u"engine"_s, u"Apache Arrow %1"_s.arg(QString::fromLatin1(ARROW_VERSION_STRING))},
-                {u"columns"_s, columns},
-                {u"rows"_s, rows},
-                {u"totalRows"_s, double(md->num_rows())},
-                {u"exactStats"_s, true},
-                {u"fields"_s, QVariantList{pair(QCoreApplication::translate("Inspector", "Row groups"), nrg), pair(QCoreApplication::translate("Inspector", "Compression"), compression),
-                                           pair(QCoreApplication::translate("Inspector", "Created by"), QString::fromStdString(md->created_by())),
-                                           pair(QCoreApplication::translate("Inspector", "Version"), QString::fromStdString(md->version() == parquet::ParquetVersion::PARQUET_1_0 ? "1.0" : "2.x"))}}};
-    } catch (const std::exception &e) {
-        return error(QString::fromUtf8(e.what()));
-    }
-#endif
 }
 
 QVariantMap Inspector::inspectSafetensors(const QString &path)
