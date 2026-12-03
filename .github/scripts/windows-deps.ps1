@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: MIT
-# Builds libssh against a static Mbed TLS and fetches DuckDB's prebuilt library into <Prefix>, each at a pinned version
-# checked by SHA-256. Run it from a Visual Studio developer shell (cl, cmake and ninja on PATH).
+# Builds OpenSSL and libssh and fetches DuckDB's prebuilt library into <Prefix>, each at a pinned version
+# checked by SHA-256. Run it from a Visual Studio developer shell (cl, nmake, cmake and ninja on PATH) with Perl on PATH.
 #   pwsh .github/scripts/windows-deps.ps1 <Prefix>
 param([Parameter(Mandatory)][string]$Prefix)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-# libssh 0.12 has no Mbed TLS 4 support, hence the 3.6 LTS branch.
-$mbedtls = 'mbedtls-3.6.8'
+$openssl = 'openssl-3.5.10'
 $libssh = 'libssh-0.12.2'
 $duckdb = 'v2.0.1'
 $pins = @{
-    "https://github.com/Mbed-TLS/mbedtls/releases/download/$mbedtls/$mbedtls.tar.bz2" = 'bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b'
+    "https://github.com/openssl/openssl/releases/download/$openssl/$openssl.tar.gz" = '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03'
     "https://www.libssh.org/files/0.12/$libssh.tar.xz" = '49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f'
     "https://github.com/duckdb/duckdb/releases/download/$duckdb/duckdb-shared-libs-windows-amd64.tar.gz" = 'd51f23831423b82418ee1d5bae324484f9fbe4a2c2424fa5b6be3392453c62ce'
 }
@@ -27,16 +26,15 @@ foreach ($url in $pins.Keys) {
     cmake -E chdir $work cmake -E tar xf $file
 }
 
-$common = '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release'
-cmake -S "$work/$mbedtls" -B "$work/mbedtls-build" @common "-DCMAKE_INSTALL_PREFIX=$work/mbedtls" `
-    -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF -DMBEDTLS_FATAL_WARNINGS=OFF
-cmake --build "$work/mbedtls-build"
-cmake --install "$work/mbedtls-build"
+# No NASM on the runners, hence no-asm. The default OPENSSLDIR stays, under Program Files, where only admins can plant
+# an openssl.cnf; a folder of this build machine could belong to anyone on the user's.
+Push-Location "$work/$openssl"
+perl Configure VC-WIN64A no-asm no-apps no-docs no-tests "--prefix=$Prefix"
+nmake install_sw
+Pop-Location
 
-# Mbed TLS gathers entropy with BCryptGenRandom, which libssh does not link itself.
-cmake -S "$work/$libssh" -B "$work/libssh-build" @common "-DCMAKE_INSTALL_PREFIX=$Prefix" `
-    -DWITH_MBEDTLS=ON "-DMBEDTLS_ROOT_DIR=$work/mbedtls" -DCMAKE_SHARED_LINKER_FLAGS=bcrypt.lib `
-    -DWITH_ZLIB=OFF -DWITH_GSSAPI=OFF -DWITH_SERVER=OFF -DWITH_EXAMPLES=OFF -DWITH_NACL=OFF
+cmake -S "$work/$libssh" -B "$work/libssh-build" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DOPENSSL_ROOT_DIR=$Prefix" `
+    "-DCMAKE_INSTALL_PREFIX=$Prefix" -DWITH_ZLIB=OFF -DWITH_GSSAPI=OFF -DWITH_SERVER=OFF -DWITH_EXAMPLES=OFF
 cmake --build "$work/libssh-build"
 cmake --install "$work/libssh-build"
 
