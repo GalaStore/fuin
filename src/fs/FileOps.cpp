@@ -31,7 +31,7 @@ FileOps::FileOps(QObject *parent)
 QUrl FileOps::toUrl(const QString &s)
 {
     QUrl u(s);
-    if (u.scheme().isEmpty())
+    if (u.scheme().size() <= 1) // "C:/x" parses with the scheme "c"
         u = QUrl::fromLocalFile(Config::expand(s));
     return u;
 }
