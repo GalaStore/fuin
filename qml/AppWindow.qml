@@ -293,8 +293,12 @@ ApplicationWindow {
                : qsTr("%1 items").arg(G.count(pane.model.count)))
               + (pane.model.selectionCount > 0 ? "  ·  " + qsTr("%1 selected").arg(pane.model.selectionCount) + (pane.model.selectionSize > 0 ? " · " + G.size(pane.model.selectionSize) : "") : "")
       }
-      Txt { visible: FileOps.clipboardCount > 0; dim: true; font.pointSize: 8.5; anchors.verticalCenter: parent.verticalCenter
-            text: (FileOps.clipboardCut ? "✂ " : "⧉ ") + qsTr("%1 on the clipboard").arg(FileOps.clipboardCount) }
+      // Icon glyphs: ⧉ and ✂ are in almost no font, and fontconfig's fallback search for them slows every start.
+      Row {
+        visible: FileOps.clipboardCount > 0; spacing: 4; anchors.verticalCenter: parent.verticalCenter
+        Icon { text: FileOps.clipboardCut ? "content_cut" : "content_copy"; size: 10; color: Theme.textDim; anchors.verticalCenter: parent.verticalCenter }
+        Txt { dim: true; font.pointSize: 8.5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%1 on the clipboard").arg(FileOps.clipboardCount) }
+      }
       Txt { visible: Ipc.pendingConfirmations > 0; font.pointSize: 8.5; color: Theme.tertiary; anchors.verticalCenter: parent.verticalCenter; text: qsTr("An agent is waiting for confirmation") }
     }
     Row {
