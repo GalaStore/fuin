@@ -70,6 +70,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens with and sets the default by UTI. `tst_defaultapps` covers the lookup order, writing defaults, added and
   removed associations, listing and launching against fake `.desktop` files in a temporary `HOME`. The Windows and
   macOS sources are written but not compiled yet ([#25](https://github.com/GalaStore/fuin/issues/25)).
+- Thumbnails are made natively in every build instead of by KIO's thumbnailers. On Linux Fūin follows the
+  freedesktop.org thumbnail managing standard: thumbnails go to `$XDG_CACHE_HOME/thumbnails/{normal,large,x-large,
+  xx-large}` named after the MD5 of the file's URI, with `Thumb::URI` and `Thumb::MTime`, written atomically and
+  private (0600 files, 0700 folders), so they are reused after a restart and shared with Nautilus, Dolphin and other
+  file managers both ways; a changed file gets a new one, and files that cannot be thumbnailed are recorded under
+  `fail/fuin-<version>` and not tried again until they change. Images are decoded by Qt at the thumbnail's size
+  (JPEG decodes scaled down directly, EXIF orientation applied); videos, PDFs and formats Qt cannot read go to the
+  thumbnailers installed in `$XDG_DATA_DIRS/thumbnailers` (`ffmpegthumbnailer`, `evince`, `glycin`…), found again
+  when one is installed or removed. Windows uses `IShellItemImageFactory` (Explorer's handlers and thumbnail cache)
+  and macOS `QLThumbnailGenerator`, both falling back to Qt for images. Thumbnails are made on a bounded pool of
+  workers, newest request first, so what is in view comes before what was scrolled past, and requests for items
+  scrolled away are dropped before they start. Items in the trash are thumbnailed from their file and `sftp://`
+  files up to 16 MiB from a temporary copy. `bench_thumbnails` flings through 5 000 photos of 1024×768: the UI thread
+  spends at most 2 ms a frame on thumbnails, the last screen is ready 16 ms after the fling stops (240 ms on two
+  cores, where making all 5 000 takes 13 s), and all 5 000 come from the disk cache in 220 ms. The Windows and macOS
+  sources are written but not compiled yet ([#26](https://github.com/GalaStore/fuin/issues/26)).
 
 ### Changed
 
