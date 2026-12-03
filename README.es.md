@@ -73,7 +73,15 @@ fuin --context . | wl-copy      # paquete de contexto al portapapeles
 claude mcp add --scope user fuin -- fuin --mcp   # conectar Claude Code
 ```
 
-`fuin` es un comando pequeño que solo enlaza Qt Core: responde él mismo a `--version`, `--mcp` y `--context` (unos 1,7 ms y 11 MiB en `--version`) y cede el sitio a `fuin-gui` para todo lo demás, incluido `--portal`. `fuin-gui` se instala en `libexec/fuin/`; hay que instalar los dos. El QML se compila en el momento de construir; los ajustes, los diálogos sencillos y la vista de columnas se crean la primera vez que se abren. El objetivo de 80 ms hasta el primer fotograma aún no se cumple (unos 138–151 ms en la máquina de referencia).
+`fuin` es un comando pequeño que solo enlaza Qt Core: responde él mismo a `--version`, `--mcp` y `--context` (unos 1,7 ms y 11 MiB en `--version`) y arranca `fuin-gui` para todo lo demás, incluido `--portal` (`execv` en Linux; `QProcess::startDetached` en Windows). En Linux, `fuin-gui` se instala en `libexec/fuin/`; en Windows, `fuin-gui.exe` es un programa de interfaz que se instala junto al `fuin.exe` de consola. Hay que instalar los dos.
+
+En Windows, los clientes MCP deben arrancar el programa de consola `fuin.exe`, no `fuin-gui.exe`. Las compilaciones de Windows aún no están comprobadas ni publicadas (véase [#32](https://github.com/GalaStore/fuin/issues/32)). Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) y Cursor (`.cursor\mcp.json`):
+
+```json
+{ "mcpServers": { "fuin": { "command": "fuin.exe", "args": ["--mcp"] } } }
+```
+
+Si `fuin.exe` no está en el `PATH`, usa su ruta completa. El acceso del menú Inicio y las asociaciones de archivos deben apuntar a `fuin-gui.exe`. El QML se compila en el momento de construir; los ajustes, los diálogos sencillos y la vista de columnas se crean la primera vez que se abren. El objetivo de 80 ms hasta el primer fotograma aún no se cumple (unos 138–151 ms en la máquina de referencia).
 
 ### Selector de archivos del sistema (portal)
 

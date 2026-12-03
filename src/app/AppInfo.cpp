@@ -20,7 +20,13 @@ QString AppInfo::executable() const
 {
     // Prefer the name on $PATH so snippets survive reinstalls.
     const QString onPath = QStandardPaths::findExecutable(QStringLiteral("fuin"));
-    return onPath.isEmpty() ? QCoreApplication::arguments().constFirst() : QStringLiteral("fuin"); // the fuin command, not fuin-gui
+    if (!onPath.isEmpty())
+        return QStringLiteral("fuin");
+#ifdef Q_OS_WIN
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/fuin.exe"); // the console command next to this GUI
+#else
+    return QCoreApplication::arguments().constFirst(); // the fuin command, not fuin-gui
+#endif
 }
 bool AppInfo::hasDuckdb() const { return has("duckdb"); }
 bool AppInfo::hasOllama() const { return has("ollama"); }

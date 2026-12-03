@@ -86,9 +86,17 @@ if(WIN32)
   target_link_libraries(fuin_core PRIVATE Qt6::Network)
 endif()
 
-# The `fuin` command. The GUI is a separate executable it replaces itself with (exec), installed out of PATH.
+# The `fuin` command, a console program on Windows too. The GUI is a separate executable it replaces itself with
+# (exec), installed out of PATH; on Windows it sits next to fuin.exe and its Qt DLLs, and fuin starts it instead.
 add_executable(fuin src/main.cpp)
-file(RELATIVE_PATH FUIN_GUI_FROM_BINDIR ${CMAKE_INSTALL_FULL_BINDIR} ${CMAKE_INSTALL_FULL_LIBEXECDIR}/fuin/fuin-gui)
+if(WIN32)
+  set(FUIN_GUI_DIR ${CMAKE_INSTALL_BINDIR})
+  target_sources(fuin PRIVATE src/app/fuin.manifest)
+else()
+  set(FUIN_GUI_DIR ${CMAKE_INSTALL_LIBEXECDIR}/fuin)
+endif()
+cmake_path(ABSOLUTE_PATH FUIN_GUI_DIR BASE_DIRECTORY ${CMAKE_INSTALL_PREFIX} OUTPUT_VARIABLE FUIN_GUI_FULL_DIR)
+file(RELATIVE_PATH FUIN_GUI_FROM_BINDIR ${CMAKE_INSTALL_FULL_BINDIR} ${FUIN_GUI_FULL_DIR}/fuin-gui${CMAKE_EXECUTABLE_SUFFIX})
 target_compile_definitions(fuin PRIVATE FUIN_VERSION="${PROJECT_VERSION}" FUIN_GUI_FROM_BINDIR="${FUIN_GUI_FROM_BINDIR}")
 target_link_libraries(fuin PRIVATE fuin_core)
 # fuin_platform's public Qt GUI and KIO libraries are dropped unless the command line really uses them.
@@ -134,6 +142,7 @@ add_executable(fuin-gui
 )
 if(WIN32)
   target_sources(fuin-gui PRIVATE src/app/fuin.manifest)
+  set_target_properties(fuin-gui PROPERTIES WIN32_EXECUTABLE ON)
 endif()
 target_compile_definitions(fuin-gui PRIVATE FUIN_VERSION="${PROJECT_VERSION}")
 target_link_libraries(fuin-gui PRIVATE fuin_core
@@ -175,7 +184,7 @@ if(FUIN_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
 
-install(TARGETS fuin-gui RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/fuin)
+install(TARGETS fuin-gui RUNTIME DESTINATION ${FUIN_GUI_DIR})
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   install(FILES packaging/fuin.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES assets/fuin.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
