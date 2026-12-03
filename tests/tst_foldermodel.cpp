@@ -310,9 +310,9 @@ private Q_SLOTS:
         QVERIFY(mv(u"file2"_s, u".file2"_s));
         QVERIFY(QFile::remove(m.path(u"file6"_s)));
         createFile(m.path(u"file0new"_s));
-        QTRY_COMPARE_WITH_TIMEOUT(m.rowCount(), int(expected.size()) - 1, kTimeout);
+        // All three changes, which Windows may report in separate batches.
+        QTRY_VERIFY_WITH_TIMEOUT(m.indexOfUrl(m.path(u"file0new"_s)) >= 0 && m.rowCount() == int(expected.size()) - 1, kTimeout);
         QCOMPARE(m.indexOfUrl(m.path(u"file2"_s)), -1);
-        QVERIFY(m.indexOfUrl(m.path(u"file0new"_s)) >= 0);
         QCOMPARE(m.selectedNames(), QSet<QString>{u"file4b"_s});
         QCOMPARE(m.currentName(), u"file4b"_s);
     }

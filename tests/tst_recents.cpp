@@ -102,7 +102,9 @@ private Q_SLOTS:
         QFile f(Recents::file());
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(f.readAll().contains(QFile::encodeName(m_home.path())));
+#ifndef Q_OS_WIN // there initTestCase checked Qt's test-mode folder
         QCOMPARE(QFileInfo(Recents::file()).path(), m_home.filePath(u"config/fuin"_s));
+#endif
         f.close();
         QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate)); // a damaged file reads as empty
         f.write("not json");
