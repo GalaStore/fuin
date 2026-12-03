@@ -118,6 +118,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(tst_search tst_search.cpp)
     target_link_libraries(tst_search PRIVATE fuin_core Qt6::Test)
     add_test(NAME tst_search COMMAND tst_search)
+
+    add_executable(bench_search bench_search.cpp)
+    target_link_libraries(bench_search PRIVATE fuin_core)
+    add_test(NAME bench_search COMMAND bench_search)
+    set_tests_properties(bench_search PROPERTIES LABELS bench SKIP_RETURN_CODE 77 TIMEOUT 600)
 endif()
 
 add_executable(tst_config tst_config.cpp)
