@@ -17,6 +17,7 @@
 #include "platform/Recents.h"
 #include "platform/RemoteFs.h"
 #include "preview/CodeHighlighter.h"
+#include "preview/Inspector.h"
 #include "preview/Previewer.h"
 #ifdef FUIN_WITH_PORTAL
 #include "portal/FileChooserPortal.h"
@@ -28,6 +29,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QIcon>
+#include <QImageReader>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -174,6 +176,11 @@ int main(int argc, char **argv)
     QApplication::setDesktopFileName(u"fuin"_s); // Wayland app_id / X11 class
     QApplication app(argc, argv);
     platform::Recents::setExcluded(SecretGuard::isSecretName);
+    Inspector::imageFallback = [](const QString &path) {
+        QImageReader r(path);
+        const QSize s = r.size();
+        return QVariantMap{{u"width"_s, s.width()}, {u"height"_s, s.height()}, {u"format"_s, QString::fromLatin1(r.format()).toUpper()}};
+    };
 #ifdef FUIN_WITH_PORTAL
     if (portalMode)
         PortalLook::apply(platformTheme);

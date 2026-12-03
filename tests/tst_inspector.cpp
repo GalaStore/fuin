@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QRandomGenerator>
 #include <QTemporaryDir>
 #include <QJsonArray>
@@ -226,6 +227,7 @@ private Q_SLOTS:
     void jsonLines();
     void dispatch();
     void dispatchSecrets();
+    void images();
     void folder();
     void safetensors();
     void safetensorsInvalid();
@@ -407,6 +409,56 @@ void TestInspector::dispatch()
     QVERIFY(cut.value(u"truncated"_s).toBool());
 
     QCOMPARE(Inspector::inspect(m_dir.filePath(u"missing.txt"_s)).value(u"kind"_s).toString(), u"error"_s);
+}
+
+void TestInspector::images()
+{
+    QImage img(37, 21, QImage::Format_RGB32);
+    img.fill(Qt::red);
+    img.setText(u"Comment"_s, QString(300, u'x')); // a segment to skip before a JPEG's frame header
+    for (const char *format : {"png", "jpeg", "bmp"}) {
+        const QString path = m_dir.filePath(u"i."_s + QString::fromLatin1(format));
+        QVERIFY2(img.save(path, format), format);
+        const QVariantMap m = Inspector::inspect(path);
+        QCOMPARE(m.value(u"kind"_s).toString(), u"image"_s);
+        QCOMPARE(m.value(u"width"_s).toInt(), 37);
+        QCOMPARE(m.value(u"height"_s).toInt(), 21);
+        QCOMPARE(m.value(u"format"_s).toString(), QString::fromLatin1(format).toUpper());
+    }
+
+    auto webp = [](const QByteArray &chunk, const QByteArray &payload) {
+        QByteArray b = "RIFF" + QByteArray(4, '\0') + "WEBP" + chunk + QByteArray(4, '\0') + payload;
+        return b + QByteArray(40 - b.size(), '\0');
+    };
+    QByteArray vp8x(4, '\0'), vp8l(1, '\x2f'), vp8 = QByteArray("\0\0\0\x9d\x01\x2a", 6), gif = "GIF89a";
+    for (int v : {300 - 1, 200 - 1})
+        vp8x += QByteArray(1, char(v & 0xff)) + char(v >> 8) + '\0';
+    put<quint32>(vp8l, (300 - 1) | (200 - 1) << 14);
+    put<quint16>(vp8, 300);
+    put<quint16>(vp8, 200);
+    put<quint16>(gif, 300);
+    put<quint16>(gif, 200);
+    const QList<std::pair<QString, QByteArray>> crafted{{u"x.webp"_s, webp("VP8X", vp8x)}, {u"l.webp"_s, webp("VP8L", vp8l)},
+                                                        {u"y.webp"_s, webp("VP8 ", vp8)}, {u"g.gif"_s, gif + QByteArray(8, '\0')}};
+    for (const auto &[name, data] : crafted) {
+        const QVariantMap m = Inspector::inspect(write(name, data));
+        QCOMPARE(m.value(u"width"_s).toInt(), 300);
+        QCOMPARE(m.value(u"height"_s).toInt(), 200);
+        QCOMPARE(m.value(u"format"_s).toString(), name.endsWith(u"gif"_s) ? u"GIF"_s : u"WEBP"_s);
+    }
+
+    // Truncated or unknown headers give no size, unless the GUI's fallback knows the format.
+    const QString svg = write(u"v.svg"_s, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"5\" height=\"6\"/>");
+    for (const QString &path : {write(u"t.png"_s, "\x89PNG\r\n\x1a\n"), write(u"t.jpg"_s, "\xff\xd8\xff\xe0\x00"), svg}) {
+        const QVariantMap m = Inspector::inspect(path);
+        QCOMPARE(m.value(u"kind"_s).toString(), u"image"_s);
+        QVERIFY(!m.contains(u"width"_s));
+    }
+    Inspector::imageFallback = [](const QString &) { return QVariantMap{{u"width"_s, 5}, {u"height"_s, 6}, {u"format"_s, u"SVG"_s}}; };
+    const QVariantMap fallback = Inspector::inspect(svg);
+    Inspector::imageFallback = nullptr;
+    QCOMPARE(fallback.value(u"kind"_s).toString(), u"image"_s);
+    QCOMPARE(fallback.value(u"width"_s).toInt(), 5);
 }
 
 void TestInspector::dispatchSecrets()
