@@ -23,11 +23,14 @@ public:
 
     // Every item is reported, hidden ones included, so toggling hidden files needs no relisting.
     // A local folder is then watched: changes from other programs arrive as the signals below, without update().
-    // trash:/ lists the native trash in builds without KIO.
+    // Remote folders RemoteFs serves are listed natively too, unwatched. trash:/ lists the native trash in builds
+    // without KIO.
     void open(const QUrl &url);
     void update(const QUrl &url);
 
     static QUrl upUrl(const QUrl &url);
+    // Listers showing one of these remote folders update it: Fūin's own jobs changed them.
+    static void remoteChanged(const QList<QUrl> &folders);
 
 Q_SIGNALS:
     void started();
@@ -52,6 +55,7 @@ private:
     std::shared_ptr<Job> m_job;          // the running native listing or change check
     QHash<QString, FileEntry> m_entries; // by name: what was reported for the open local folder
     QUrl m_watched;
+    QUrl m_remote; // the open remote folder
     std::unique_ptr<DirWatch> m_watch;
     QTimer m_settle; // gathers a burst of changes into one check
     QObject *m_kio = nullptr; // KIO builds: non-local URLs

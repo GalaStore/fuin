@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
-// The native engine for local files: copy, move, delete, mkdir, rename, the trash and undo on a worker thread.
+// The native engine: copy, move, delete, mkdir, rename, the trash and undo on a worker thread, for local files and the
+// remote file systems RemoteFs serves, in any mix.
 #include "FileJobRunner.h"
+#include "DirLister.h"
 #include "FileJobsBackend.h"
+#include "RemoteFs.h"
 #include "Trash.h"
 #include "TrashBackend.h"
 
@@ -9,10 +12,12 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QMimeDatabase>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -58,32 +63,176 @@ QUrl toUrl(const fs::path &p)
     return std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &u) { return u.isLocalFile(); });
 }
 
-// The parent folder resolved, the name kept: a symlink is compared as itself, not as its target.
-fs::path resolved(const fs::path &p)
+[[maybe_unused]] bool allNative(const QList<QUrl> &urls)
 {
-    std::error_code ec;
-    return fs::weakly_canonical(p.parent_path(), ec) / p.filename();
+    return std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &u) { return u.isLocalFile() || RemoteFs::handles(u); });
 }
 
-bool inside(const fs::path &path, const fs::path &folder)
+QUrl child(QUrl dir, const QString &name)
 {
+    QString path = dir.path(QUrl::FullyDecoded);
+    if (!path.endsWith(u'/'))
+        path += u'/';
+    dir.setPath(path + name, QUrl::DecodedMode);
+    return dir;
+}
+
+// A local path, or a remote one: then fs::path only holds the server's '/' separated path.
+struct Loc {
+    std::shared_ptr<RemoteFs> fs; // null for a local path
+    fs::path path;
+
+    Loc operator/(const fs::path &name) const { return {fs, path / name}; }
+    QString remote() const
+    {
+        QString p = toQString(path);
+#ifdef Q_OS_WIN
+        // shortcut: a remote name holding '\\' is taken as two on Windows.
+        p.replace(u'\\', u'/');
+#endif
+        return p;
+    }
+    QUrl url() const { return fs ? fs->url(remote()) : toUrl(path); }
+    QString display() const { return fs ? url().toDisplayString() : toQString(path); }
+    bool sameFs(const Loc &o) const { return fs == o.fs; }
+};
+
+// The parent folder resolved, the name kept: a symlink is compared as itself, not as its target.
+fs::path resolved(const Loc &l)
+{
+    if (l.fs)
+        return l.path.lexically_normal();
+    std::error_code ec;
+    return fs::weakly_canonical(l.path.parent_path(), ec) / l.path.filename();
+}
+
+bool same(const Loc &a, const Loc &b)
+{
+    return a.sameFs(b) && resolved(a) == resolved(b);
+}
+
+bool inside(const Loc &path, const Loc &folder)
+{
+    if (!path.sameFs(folder))
+        return false;
     const fs::path p = resolved(path), f = resolved(folder);
     const auto [fi, pi] = std::mismatch(f.begin(), f.end(), p.begin(), p.end());
     return fi == f.end() && pi != p.end();
 }
 
-// "name (1).tar.gz", "name (2).tar.gz"… the first that does not exist.
-fs::path freeName(const fs::path &p)
+fs::file_status status(const Loc &l, std::error_code &ec)
 {
-    const QString name = toQString(p.filename());
+    if (!l.fs)
+        return fs::symlink_status(l.path, ec);
+    RemoteFs::Stat st;
+    ec = l.fs->lstat(l.remote(), st);
+    return st.status;
+}
+
+bool exists(const Loc &l)
+{
+    std::error_code ec;
+    return fs::exists(status(l, ec));
+}
+
+// "name (1).tar.gz", "name (2).tar.gz"… the first that does not exist.
+Loc freeName(const Loc &l)
+{
+    const QString name = toQString(l.path.filename());
     const QString suffix = QMimeDatabase().suffixForFileName(name);
     const QString stem = suffix.isEmpty() ? name : name.chopped(suffix.size() + 1);
-    std::error_code ec;
     for (int i = 1;; ++i) {
-        const fs::path c = p.parent_path() / toPath(QStringLiteral("%1 (%2)").arg(stem).arg(i) + (suffix.isEmpty() ? QString() : u'.' + suffix));
-        if (!fs::exists(fs::symlink_status(c, ec)))
+        const Loc c{l.fs, l.path.parent_path() / toPath(QStringLiteral("%1 (%2)").arg(stem).arg(i) + (suffix.isEmpty() ? QString() : u'.' + suffix))};
+        if (!exists(c))
             return c;
     }
+}
+
+std::error_code children(const Loc &l, const std::atomic_bool &canceled, std::vector<fs::path> &names)
+{
+    if (l.fs)
+        return l.fs->list(l.remote(), canceled, [&](FileEntry &&e) { names.push_back(toPath(e.name)); });
+    std::error_code ec;
+    for (fs::directory_iterator it(l.path, ec), end; !ec && it != end; it.increment(ec))
+        names.push_back(it->path().filename());
+    return ec;
+}
+
+std::error_code makeDir(const Loc &l)
+{
+    if (l.fs)
+        return l.fs->mkdir(l.remote());
+    std::error_code ec;
+    if (!fs::create_directory(l.path, ec) && !ec)
+        ec = std::make_error_code(std::errc::file_exists);
+    return ec;
+}
+
+// A file, a symlink or an empty folder; one already gone is no error.
+std::error_code removeOne(const Loc &l)
+{
+    std::error_code ec;
+    if (l.fs)
+        return (ec = l.fs->remove(l.remote())) == std::errc::no_such_file_or_directory ? std::error_code() : ec;
+    fs::remove(l.path, ec);
+    return ec;
+}
+
+std::error_code moveNoReplace(const Loc &src, const Loc &dst)
+{
+    if (!src.sameFs(dst))
+        return std::make_error_code(std::errc::cross_device_link);
+    return src.fs ? src.fs->rename(src.remote(), dst.remote()) : renameNoReplace(src.path, dst.path);
+}
+
+// Copies a regular file's data, permissions and times to dst, which must not exist.
+std::error_code copyData(const Loc &src, const Loc &dst, const std::function<bool(qint64)> &progress)
+{
+    if (!src.fs && !dst.fs)
+        return copyFile(src.path, dst.path, progress);
+    if (!src.fs)
+        return upload(toQString(src.path), *dst.fs, dst.remote(), progress);
+    if (!dst.fs)
+        return download(*src.fs, src.remote(), toQString(dst.path), progress);
+    // shortcut: between remote locations the data goes through a local temporary file; SFTP's copy-data extension
+    // would keep it on the server where both ends are the same one.
+    const QTemporaryDir tmp;
+    if (!tmp.isValid())
+        return std::make_error_code(std::errc::io_error);
+    const QString local = tmp.filePath(QStringLiteral("data"));
+    qint64 size = 0;
+    std::error_code ec = download(*src.fs, src.remote(), local, [&](qint64 n) {
+        size = n;
+        return progress(n / 2);
+    });
+    return ec ? ec : upload(local, *dst.fs, dst.remote(), [&](qint64 n) { return progress(size / 2 + n / 2); });
+}
+
+// Permissions and modification time, as far as dst's file system keeps them.
+void copyAttributes(const Loc &src, const fs::file_status &st, const Loc &dst)
+{
+    using namespace std::chrono;
+    std::error_code ec;
+    if (!src.fs && !dst.fs) {
+        fs::permissions(dst.path, st.permissions(), ec);
+        if (const auto time = fs::last_write_time(src.path, ec); !ec)
+            fs::last_write_time(dst.path, time, ec);
+        return;
+    }
+    qint64 mtime = 0;
+    if (src.fs) {
+        RemoteFs::Stat rst;
+        src.fs->lstat(src.remote(), rst);
+        mtime = rst.mtime;
+    } else if (const auto time = fs::last_write_time(src.path, ec); !ec) {
+        mtime = duration_cast<seconds>(file_clock::to_sys(time).time_since_epoch()).count();
+    }
+    if (dst.fs) {
+        dst.fs->setAttributes(dst.remote(), st.permissions(), mtime);
+        return;
+    }
+    fs::permissions(dst.path, st.permissions(), ec);
+    fs::last_write_time(dst.path, file_clock::from_sys(sys_seconds(seconds(mtime))), ec);
 }
 
 // What a NativeJob (UI thread) and its worker thread share.
@@ -93,7 +242,7 @@ struct Shared {
     std::atomic<qint64> bytes = 0, totalBytes = 0, items = 0, totalItems = 0;
     std::mutex mutex; // guards the rest
     std::condition_variable wake;
-    fs::path current;
+    Loc current;
     std::optional<Job::Resolution> answer, forAll;
     UrlPairs done;
 };
@@ -112,13 +261,26 @@ public:
 
     QString error;
 
-    bool fail(const QString &why, const fs::path &p)
+    bool fail(const QString &why, const QString &item)
     {
         if (!s.canceled)
-            error = QCoreApplication::translate("FileJobRunner", "«%1»: %2").arg(toQString(p), why);
+            error = QCoreApplication::translate("FileJobRunner", "«%1»: %2").arg(item, why);
         return false;
     }
-    bool fail(std::error_code ec, const fs::path &p) { return fail(QString::fromLocal8Bit(ec.message()), p); }
+    bool fail(const QString &why, const Loc &l) { return fail(why, l.display()); }
+    bool fail(std::error_code ec, const Loc &l) { return fail(QString::fromLocal8Bit(ec.message()), l); }
+
+    // Connects to a remote location here, off the UI thread, asking the user if the server needs it.
+    bool open(const QUrl &u, Loc &l)
+    {
+        if (u.isLocalFile()) {
+            l = {nullptr, toPath(u)};
+            return true;
+        }
+        QString why;
+        l = {RemoteFs::get(u, why), toPath(u.adjusted(QUrl::StripTrailingSlash).path(QUrl::FullyDecoded))};
+        return l.fs || fail(why, u.toDisplayString());
+    }
 
     // Blocks while paused.
     bool proceed()
@@ -130,41 +292,36 @@ public:
         return !s.canceled;
     }
 
-    void record(const fs::path &src, const fs::path &result)
+    void record(const Loc &src, const Loc &result)
     {
         const std::lock_guard lock(s.mutex);
-        s.done.append({toUrl(src), toUrl(result)});
+        s.done.append({src.url(), result.url()});
     }
 
-    void scan(const fs::directory_entry &e)
+    void scan(const Loc &l)
     {
         std::error_code ec;
+        if (!l.fs)
+            return scan(fs::directory_entry(l.path, ec));
         ++s.totalItems;
-        if (e.is_symlink(ec))
+        RemoteFs::Stat st;
+        if (l.fs->lstat(l.remote(), st))
             return;
-        if (e.is_regular_file(ec)) {
-            if (const auto n = e.file_size(ec); !ec)
-                s.totalBytes += qint64(n);
-        } else if (e.is_directory(ec)) {
-            for (fs::directory_iterator it(e.path(), ec), end; !ec && it != end && !s.canceled; it.increment(ec))
-                scan(*it);
-        }
-    }
-    void scan(const fs::path &p)
-    {
-        std::error_code ec;
-        scan(fs::directory_entry(p, ec));
+        if (fs::is_regular_file(st.status))
+            s.totalBytes += st.size;
+        else if (fs::is_directory(st.status))
+            scanRemote(l);
     }
     void countItem() { ++s.totalItems; }
 
     // fresh tells whether dst is new, not skipped or merged into an existing folder. dst changes when a conflict
     // is resolved with KeepBoth.
-    bool copy(const fs::path &src, fs::path &dst, bool *fresh = nullptr)
+    bool copy(const Loc &src, Loc &dst, bool *fresh = nullptr)
     {
         if (!proceed())
             return false;
         std::error_code ec;
-        const fs::file_status st = fs::symlink_status(src, ec);
+        const fs::file_status st = status(src, ec);
         if (ec)
             return fail(ec, src);
         setCurrent(src);
@@ -178,19 +335,17 @@ public:
         if (ec && step != Step::Merge)
             return fail(ec, src);
         if (fs::is_directory(st)) {
-            for (fs::directory_iterator it(src, ec), end; !ec && it != end; it.increment(ec)) {
-                fs::path child = dst / it->path().filename();
-                if (!copy(it->path(), child))
+            std::vector<fs::path> names;
+            if ((ec = children(src, s.canceled, names)))
+                return fail(ec, src);
+            for (const fs::path &name : names) {
+                Loc child = dst / name;
+                if (!copy(src / name, child))
                     return false;
             }
-            if (ec)
-                return fail(ec, src);
             // After the children: a read-only folder takes them, and their arrival does not change its time.
-            if (step != Step::Merge) {
-                fs::permissions(dst, st.permissions(), ec);
-                if (const auto time = fs::last_write_time(src, ec); !ec)
-                    fs::last_write_time(dst, time, ec);
-            }
+            if (step != Step::Merge)
+                copyAttributes(src, st, dst);
         }
         ++s.items;
         if (fresh)
@@ -198,19 +353,19 @@ public:
         return true;
     }
 
-    bool move(const fs::path &src, fs::path &dst, bool *fresh = nullptr)
+    bool move(const Loc &src, Loc &dst, bool *fresh = nullptr)
     {
         if (!proceed())
             return false;
         std::error_code ec;
-        const fs::file_status st = fs::symlink_status(src, ec);
+        const fs::file_status st = status(src, ec);
         if (ec)
             return fail(ec, src);
         setCurrent(src);
         Step step = Step::Retry;
         while (step == Step::Retry) {
-            ec = renameNoReplace(src, dst);
-            if (std::error_code e; ec == std::errc::cross_device_link && fs::exists(fs::symlink_status(dst, e)))
+            ec = moveNoReplace(src, dst);
+            if (ec == std::errc::cross_device_link && exists(dst))
                 ec = std::make_error_code(std::errc::file_exists);
             if (ec != std::errc::file_exists)
                 break;
@@ -221,19 +376,20 @@ public:
         if (step == Step::Stop)
             return false;
         if (step == Step::Merge) {
-            for (fs::directory_iterator it(src, ec), end; !ec && it != end; it.increment(ec)) {
-                fs::path child = dst / it->path().filename();
-                if (!move(it->path(), child))
+            std::vector<fs::path> names;
+            if ((ec = children(src, s.canceled, names)))
+                return fail(ec, src);
+            for (const fs::path &name : names) {
+                Loc child = dst / name;
+                if (!move(src / name, child))
                     return false;
             }
-            if (ec)
-                return fail(ec, src);
-            fs::remove(src, ec); // stays when something in it was skipped
+            removeOne(src); // stays when something in it was skipped
             ++s.items;
             return true;
         }
         if (ec == std::errc::cross_device_link) {
-            // Another volume: the source goes only once all of it is copied, every file checked for its full size.
+            // Another volume or server: the source goes only once all of it is copied, every file checked for its full size.
             scan(src);
             bool copied = false;
             if (!copy(src, dst, &copied))
@@ -252,42 +408,46 @@ public:
         return true;
     }
 
-    bool remove(const fs::path &p, bool counted = true)
+    bool remove(const Loc &p, bool counted = true)
     {
         if (!proceed())
             return false;
         std::error_code ec;
-        if (fs::is_directory(fs::symlink_status(p, ec))) {
+        if (fs::is_directory(status(p, ec))) {
             setCurrent(p);
-            for (fs::directory_iterator it(p, ec), end; !ec && it != end; it.increment(ec))
-                if (!remove(it->path(), counted))
-                    return false;
-            if (ec)
+            std::vector<fs::path> names;
+            if ((ec = children(p, s.canceled, names)))
                 return fail(ec, p);
+            for (const fs::path &name : names)
+                if (!remove(p / name, counted))
+                    return false;
         }
-        if (!fs::remove(p, ec) && ec)
+        if ((ec = removeOne(p)))
             return fail(ec, p);
         s.items += counted;
         return true;
     }
 
-    bool trash(const fs::path &p)
+    bool trash(const Loc &l)
     {
         if (!proceed())
             return false;
-        QFile f(toQString(p));
+        if (l.fs)
+            return fail(QCoreApplication::translate("FileJobRunner", "this server has no trash"), l);
+        QFile f(toQString(l.path));
         if (!f.moveToTrash())
-            return fail(f.errorString(), p);
-        record(p, toPath(f.fileName()));
+            return fail(f.errorString(), l);
+        record(l, {nullptr, toPath(f.fileName())});
         ++s.items;
         return true;
     }
 
-    bool putBack(const fs::path &trashed, fs::path orig)
+    bool putBack(const fs::path &trashed, const fs::path &orig)
     {
         std::error_code ec;
         fs::create_directories(orig.parent_path(), ec); // its folder may be gone since
-        if (!move(trashed, orig))
+        Loc dst{nullptr, orig};
+        if (!move({nullptr, trashed}, dst))
             return false;
         if (!fs::exists(fs::symlink_status(trashed, ec)))
             forgetTrashed(toQString(trashed));
@@ -297,43 +457,82 @@ public:
 private:
     enum class Step { Retry, Merge, Skip, Stop };
 
-    void setCurrent(const fs::path &p)
+    void scan(const fs::directory_entry &e)
     {
-        const std::lock_guard lock(s.mutex);
-        s.current = p;
+        std::error_code ec;
+        ++s.totalItems;
+        if (e.is_symlink(ec))
+            return;
+        if (e.is_regular_file(ec)) {
+            if (const auto n = e.file_size(ec); !ec)
+                s.totalBytes += qint64(n);
+        } else if (e.is_directory(ec)) {
+            for (fs::directory_iterator it(e.path(), ec), end; !ec && it != end && !s.canceled; it.increment(ec))
+                scan(*it);
+        }
+    }
+    // A listing has each entry's type and size: no stat per entry, which would cost a round trip each.
+    void scanRemote(const Loc &dir)
+    {
+        std::vector<FileEntry> entries;
+        dir.fs->list(dir.remote(), s.canceled, [&](FileEntry &&e) { entries.push_back(std::move(e)); });
+        for (const FileEntry &e : entries) {
+            if (s.canceled)
+                return;
+            ++s.totalItems;
+            if (e.isDir && !e.isLink)
+                scanRemote(dir / toPath(e.name));
+            else if (!e.isLink)
+                s.totalBytes += e.size;
+        }
     }
 
-    std::error_code create(const fs::path &src, const fs::file_status &st, const fs::path &dst)
+    void setCurrent(const Loc &l)
+    {
+        const std::lock_guard lock(s.mutex);
+        s.current = l;
+    }
+
+    std::error_code create(const Loc &src, const fs::file_status &st, const Loc &dst)
     {
         std::error_code ec;
         if (fs::is_directory(st)) {
-            if (!fs::create_directory(dst, ec) && !ec)
-                ec = std::make_error_code(std::errc::file_exists);
-        } else if (fs::is_symlink(st)) {
-            const fs::path target = fs::read_symlink(src, ec);
+            ec = makeDir(dst);
+        } else if (fs::is_symlink(st) && !src.fs && !dst.fs) {
+            const fs::path target = fs::read_symlink(src.path, ec);
             if (!ec)
-                fs::create_symlink(target, dst, ec);
+                fs::create_symlink(target, dst.path, ec);
+        } else if (fs::is_symlink(st)) {
+            QString target;
+            if (src.fs)
+                ec = src.fs->readLink(src.remote(), target);
+            else
+                target = toQString(fs::read_symlink(src.path, ec));
+            if (!ec && dst.fs)
+                ec = dst.fs->symlink(target, dst.remote());
+            else if (!ec)
+                fs::create_symlink(toPath(target), dst.path, ec);
         } else if (fs::is_regular_file(st)) {
             const qint64 base = s.bytes;
-            ec = copyFile(src, dst, [this, base](qint64 n) {
+            ec = copyData(src, dst, [this, base](qint64 n) {
                 s.bytes = base + n;
                 return proceed();
             });
-            if (std::error_code e; ec && ec != std::errc::file_exists)
-                fs::remove(dst, e); // no partial file stays behind
+            if (ec && ec != std::errc::file_exists)
+                removeOne(dst); // no partial file stays behind
         } else {
             ec = std::make_error_code(std::errc::not_supported); // a device, socket or pipe
         }
         return ec;
     }
 
-    Job::Resolution ask(const fs::path &src, const fs::path &dst);
+    Job::Resolution ask(const Loc &src, const Loc &dst);
 
     // dst exists. Retry with dst changed (KeepBoth) or freed (Overwrite), Merge into the folder dst, or Skip.
-    Step settle(const fs::path &src, fs::path &dst, bool isDir, bool moving)
+    Step settle(const Loc &src, Loc &dst, bool isDir, bool moving)
     {
         std::error_code ec;
-        if (resolved(src) == resolved(dst)) {
+        if (same(src, dst)) {
             if (moving)
                 return Step::Skip;
             dst = freeName(dst); // a copy into its own folder
@@ -349,13 +548,15 @@ private:
             dst = freeName(dst);
             return Step::Retry;
         case Job::Overwrite:
-            if (isDir && fs::is_directory(fs::symlink_status(dst, ec)))
+            if (isDir && fs::is_directory(status(dst, ec)))
                 return Step::Merge;
             if (inside(src, dst)) {
                 fail(QCoreApplication::translate("FileJobRunner", "it is inside the item it would replace"), src);
                 return Step::Stop;
             }
-            if (fs::remove_all(dst, ec); ec) {
+            if (dst.fs)
+                return remove(dst, false) ? Step::Retry : Step::Stop;
+            if (fs::remove_all(dst.path, ec); ec) {
                 fail(ec, dst);
                 return Step::Stop;
             }
@@ -425,14 +626,14 @@ private:
             m_lastUnits = now;
             Q_EMIT speed(m_rate, m_unitRate > 0 ? std::max<qint64>(0, total - now) / m_unitRate : -1);
         }
-        fs::path current;
+        Loc current;
         {
             const std::lock_guard lock(m_s->mutex);
             current = m_s->current;
         }
-        if (current != m_current && !current.empty()) {
+        if ((current.path != m_current.path || !current.sameFs(m_current)) && !current.path.empty()) {
             m_current = current;
-            Q_EMIT processing(toUrl(current));
+            Q_EMIT processing(current.url());
         }
     }
 
@@ -453,28 +654,34 @@ private:
     QTimer m_timer;
     QElapsedTimer m_clock;
     qint64 m_lastBytes = 0, m_lastUnits = 0, m_rate = 0, m_unitRate = 0;
-    fs::path m_current;
+    Loc m_current;
 };
 
-Job::Resolution Engine::ask(const fs::path &src, const fs::path &dst)
+Job::Resolution Engine::ask(const Loc &src, const Loc &dst)
 {
     std::unique_lock lock(s.mutex);
     if (s.forAll)
         return *s.forAll;
     s.answer.reset();
-    QMetaObject::invokeMethod(job, [job = job, src = toUrl(src), dst = toUrl(dst)] { Q_EMIT job->conflict(src, dst); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(job, [job = job, src = src.url(), dst = dst.url()] { Q_EMIT job->conflict(src, dst); }, Qt::QueuedConnection);
     s.wake.wait(lock, [this] { return s.answer || s.canceled; });
     return s.answer.value_or(Job::Skip);
 }
 
 using PathPairs = std::vector<std::pair<fs::path, fs::path>>;
 
-Job *transfer(PathPairs pairs, bool moving)
+Job *transfer(UrlPairs pairs, bool moving)
 {
     return new NativeJob([pairs = std::move(pairs), moving](Engine &e) {
+        std::vector<std::pair<Loc, Loc>> locs;
         for (const auto &[src, dst] : pairs)
+            if (Loc a, b; e.open(src, a) && e.open(dst, b))
+                locs.emplace_back(std::move(a), std::move(b));
+            else
+                return false;
+        for (const auto &[src, dst] : locs)
             moving ? e.countItem() : e.scan(src);
-        for (auto [src, dst] : pairs) {
+        for (auto [src, dst] : locs) {
             if (inside(dst, src))
                 return e.fail(QCoreApplication::translate("FileJobRunner", "a folder cannot go inside itself"), src);
             bool fresh = false;
@@ -489,27 +696,47 @@ Job *transfer(PathPairs pairs, bool moving)
 
 Job *transfer(const QList<QUrl> &src, const QUrl &destDir, bool moving)
 {
-    PathPairs pairs;
-    const fs::path dir = toPath(destDir);
-    for (const QUrl &u : src) {
-        const fs::path p = toPath(u);
-        pairs.emplace_back(p, dir / p.filename());
-    }
+    UrlPairs pairs;
+    for (const QUrl &u : src)
+        pairs.append({u, child(destDir, u.adjusted(QUrl::StripTrailingSlash).fileName(QUrl::FullyDecoded))});
     return transfer(std::move(pairs), moving);
 }
 
-// Runs op on each path, after counting what is in them when scan is set.
+// Runs op on each item, after counting what is in them when scan is set.
 template<typename Op>
 Job *each(const QList<QUrl> &urls, bool scan, Op op)
 {
-    std::vector<fs::path> paths;
-    for (const QUrl &u : urls)
-        paths.push_back(toPath(u));
-    return new NativeJob([paths = std::move(paths), scan, op](Engine &e) {
-        for (const fs::path &p : paths)
-            scan ? e.scan(p) : e.countItem();
-        return std::all_of(paths.cbegin(), paths.cend(), [&](const fs::path &p) { return op(e, p); });
+    return new NativeJob([urls, scan, op](Engine &e) {
+        std::vector<Loc> locs;
+        for (const QUrl &u : urls)
+            if (Loc l; e.open(u, l))
+                locs.push_back(std::move(l));
+            else
+                return false;
+        for (const Loc &l : locs)
+            scan ? e.scan(l) : e.countItem();
+        return std::all_of(locs.cbegin(), locs.cend(), [&](const Loc &l) { return op(e, l); });
     });
+}
+
+QList<QUrl> parents(const QList<QUrl> &urls)
+{
+    QList<QUrl> out;
+    for (const QUrl &u : urls)
+        out.append(DirLister::upUrl(u));
+    return out;
+}
+
+// Lists showing a remote folder the job changes update when it finishes: nothing else tells them.
+Job *refreshing(Job *job, const QList<QUrl> &folders)
+{
+    QList<QUrl> remote;
+    for (const QUrl &u : folders)
+        if (RemoteFs::handles(u))
+            remote.append(u.adjusted(QUrl::StripTrailingSlash));
+    if (!remote.isEmpty())
+        QObject::connect(job, &Job::finished, job, [remote] { DirLister::remoteChanged(remote); });
+    return job;
 }
 
 // Moves trashed items back, each to the path paired with it or, when that is empty, to where the trash recorded.
@@ -522,7 +749,7 @@ Job *putBack(PathPairs pairs)
             if (orig.empty())
                 orig = toPath(trashOrigin(toQString(trashed)));
             if (orig.empty())
-                return e.fail(QCoreApplication::translate("FileJobRunner", "the trash has no record of where it came from"), trashed);
+                return e.fail(QCoreApplication::translate("FileJobRunner", "the trash has no record of where it came from"), Loc{nullptr, trashed});
             if (!e.putBack(trashed, orig))
                 return false;
         }
@@ -542,8 +769,8 @@ Job *emptyTrash(std::function<QStringList()> dirs)
         for (const QString &p : trashContents(dirs()))
             paths.push_back(toPath(p));
         for (const fs::path &p : paths)
-            e.scan(p);
-        return std::all_of(paths.cbegin(), paths.cend(), [&](const fs::path &p) { return e.remove(p); });
+            e.scan(Loc{nullptr, p});
+        return std::all_of(paths.cbegin(), paths.cend(), [&](const fs::path &p) { return e.remove({nullptr, p}); });
     });
 }
 
@@ -562,7 +789,7 @@ Job *trash(const QList<QUrl> &urls)
     if (!allLocal(urls))
         return kioTrash(urls);
 #endif
-    Job *job = each(urls, false, [](Engine &e, const fs::path &p) { return e.trash(p); });
+    Job *job = each(urls, false, [](Engine &e, const Loc &l) { return e.trash(l); });
     UndoStack::instance()->record(UndoStack::Trash, job);
 #ifdef FUIN_WITH_KIO
     QObject::connect(job, &Job::finished, kioTrashChanged);
@@ -598,77 +825,80 @@ namespace FileJobRunner {
 Job *copy(const QList<QUrl> &src, const QUrl &destDir)
 {
 #ifdef FUIN_WITH_KIO
-    if (!destDir.isLocalFile() || !allLocal(src))
+    if (!allNative(src + QList<QUrl>{destDir}))
         return kioCopy(src, destDir);
 #endif
     Job *job = transfer(src, destDir, false);
     UndoStack::instance()->record(UndoStack::Copy, job);
-    return job;
+    return refreshing(job, {destDir});
 }
 
 Job *move(const QList<QUrl> &src, const QUrl &destDir)
 {
 #ifdef FUIN_WITH_KIO
-    if (!destDir.isLocalFile() || !allLocal(src))
+    if (!allNative(src + QList<QUrl>{destDir}))
         return kioMove(src, destDir);
 #endif
     Job *job = transfer(src, destDir, true);
     UndoStack::instance()->record(UndoStack::Move, job);
-    return job;
+    return refreshing(job, parents(src) << destDir);
 }
 
 Job *del(const QList<QUrl> &urls)
 {
 #ifdef FUIN_WITH_KIO
-    if (!allLocal(urls))
+    if (!allNative(urls))
         return kioDel(urls);
 #endif
-    return each(urls, true, [](Engine &e, const fs::path &p) { return e.remove(p); });
+    return refreshing(each(urls, true, [](Engine &e, const Loc &l) { return e.remove(l); }), parents(urls));
 }
 
 Job *mkdir(const QUrl &url)
 {
 #ifdef FUIN_WITH_KIO
-    if (!url.isLocalFile())
+    if (!allNative({url}))
         return kioMkdir(url);
 #endif
-    Job *job = each({url}, false, [](Engine &e, const fs::path &p) {
-        std::error_code ec;
-        if (!fs::create_directory(p, ec))
-            return e.fail(ec ? ec : std::make_error_code(std::errc::file_exists), p);
-        e.record(p, p);
+    Job *job = each({url}, false, [](Engine &e, const Loc &l) {
+        if (const std::error_code ec = makeDir(l))
+            return e.fail(ec, l);
+        e.record(l, l);
         return true;
     });
     UndoStack::instance()->record(UndoStack::Mkdir, job);
-    return job;
+    return refreshing(job, parents({url}));
 }
 
 Job *newFile(const QUrl &url)
 {
 #ifdef FUIN_WITH_KIO
-    if (!url.isLocalFile())
+    if (!allNative({url}))
         return kioNewFile(url);
 #endif
-    Job *job = each({url}, false, [](Engine &e, const fs::path &p) {
-        QFile f(toQString(p));
-        if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly))
-            return e.fail(f.errorString(), p);
-        e.record(p, p);
+    Job *job = each({url}, false, [](Engine &e, const Loc &l) {
+        if (l.fs) {
+            constexpr auto perms = fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::others_read;
+            if (const std::error_code ec = l.fs->write(l.remote(), perms, [](char *, qint64) { return qint64(0); }))
+                return e.fail(ec, l);
+        } else if (QFile f(toQString(l.path)); !f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            return e.fail(f.errorString(), l);
+        }
+        e.record(l, l);
         return true;
     });
     UndoStack::instance()->record(UndoStack::NewFile, job);
-    return job;
+    return refreshing(job, parents({url}));
 }
 
 Job *rename(const QUrl &src, const QUrl &dst)
 {
 #ifdef FUIN_WITH_KIO
-    if (!src.isLocalFile() || !dst.isLocalFile())
+    if (!allNative({src, dst}))
         return kioRename(src, dst);
 #endif
-    Job *job = transfer({{toPath(src), toPath(dst)}}, true);
+    Job *job = transfer({{src, dst}}, true);
     UndoStack::instance()->record(UndoStack::Rename, job);
-    return job;
+    return refreshing(job, parents({src, dst}));
 }
 
 }
@@ -696,30 +926,34 @@ Job *UndoStack::undo()
     const auto [kind, done] = m_entries.takeLast();
     Q_EMIT changed();
     QList<QUrl> results, involved;
-    PathPairs back;
+    UrlPairs back;
     for (const auto &[src, result] : done) {
         results.append(result);
         involved << result << (kind == Move || kind == Rename ? src : result);
-        back.emplace_back(toPath(result), toPath(src));
+        back.append({result, src});
     }
 #ifdef FUIN_WITH_KIO
-    if (!allLocal(involved))
+    if (!allNative(involved))
         return kioUndo(kind, done);
 #endif
     switch (kind) {
-    case Copy: // to the trash rather than gone: the copies may have been edited since
-        return each(results, false, [](Engine &e, const fs::path &p) { return e.trash(p); });
+    case Copy: // to the trash rather than gone: the copies may have been edited since; a server has no trash
+        return refreshing(each(results, false, [](Engine &e, const Loc &l) { return l.fs ? e.remove(l) : e.trash(l); }), parents(results));
     case Move:
     case Rename:
-        return transfer(std::move(back), true);
+        return refreshing(transfer(std::move(back), true), parents(involved));
     case Mkdir: // only while still empty
     case NewFile:
-        return each(results, false, [](Engine &e, const fs::path &p) {
-            std::error_code ec;
-            return fs::remove(p, ec) || !ec || e.fail(ec, p);
-        });
-    case Trash:
-        return putBack(std::move(back));
+        return refreshing(each(results, false, [](Engine &e, const Loc &l) {
+            const std::error_code ec = removeOne(l);
+            return !ec || e.fail(ec, l);
+        }), parents(results));
+    case Trash: {
+        PathPairs paths;
+        for (const auto &[result, src] : back)
+            paths.emplace_back(toPath(result), toPath(src));
+        return putBack(std::move(paths));
+    }
     }
     return nullptr;
 }
