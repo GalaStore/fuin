@@ -14,13 +14,12 @@ server so coding agents can see (and, with your permission, act on) the folder y
 
 **File management (KIO everywhere)**
 - Tabs, split view (F3) with copy/move to the other pane (F5/F6), grid · list · Miller columns.
-- Breadcrumb path bar that turns into an editable field (Ctrl+L) with Tab completion; any KIO URL works:
-  `sftp://`, `smb://`, `mtp:/`, `trash:/`, `recentlyused:/`, `remote:/`…
+- Breadcrumb path bar that turns into an editable field (Ctrl+L) with Tab completion. `sftp://` works in every build through libssh (host-key check against `~/.ssh/known_hosts`, ssh-agent / key / password prompts, copy and preview with the native engine). `smb://` goes through the OS on Windows and macOS; on Linux it still uses KIO, as do other remote URLs (`mtp:/`, `recentlyused:/`, `remote:/`…).
 - Sidebar with places, project folders, removable drives (Solid, with usage bars and mount/eject), network and trash.
 - Thumbnails through KIO's thumbnailers (images, video, PDF, … — whatever plugins are installed).
-- Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. Non-local URLs still go through KIO; KIO builds also list, restore and empty `trash:/` through KIO. **Undo** (Ctrl+Z) uses Fūin's own history.
+- Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. KIO builds also list, restore and empty `trash:/` through KIO, and still serve other remote protocols. **Undo** (Ctrl+Z) uses Fūin's own history.
 - Drag & drop (same device → move, else copy), clipboard interoperable with Dolphin & co., *Open with…*.
-- Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works; KIO is only used for non-local URLs.
+- Local folders refresh themselves: inotify applies additions, deletions, updates and in-folder renames without a full relist (a 100 ms check gathers a burst). The sidebar watches the folders that hold its places. Without KIO this still works. Remote SFTP folders are not watched.
 - Type-to-filter, recursive search with `fd` (falls back to a built-in walker), hidden files toggle (Ctrl+H).
 - Git awareness: branch + dirty count badges on repositories, repo chip in the path bar.
 - Context-menu actions: terminal here (kitty, foot, alacritty, wezterm, konsole, gnome-terminal), open in your editor
@@ -68,7 +67,7 @@ Then either build the package (`cd packaging && makepkg -si`, which builds the l
 
 Requirements: CMake ≥ 3.22, a C++20 compiler, Qt ≥ 6.6 (Core, Gui, Widgets, Qml, Quick, QuickControls2,
 Concurrent, Network, Svg), KDE Frameworks 6 (KIO, Solid, CoreAddons, Service; SyntaxHighlighting optional).
-Optional: Apache Arrow/Parquet C++ for Parquet previews. The icon font is bundled.
+Optional: Apache Arrow/Parquet C++ for Parquet previews, and libssh ≥ 0.11 for `sftp://` (the build continues without it). The icon font is bundled.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
@@ -80,6 +79,7 @@ cmake --install build
 |---|---|---|
 | `FUIN_WITH_PARQUET` | `ON` | Parquet previews if Arrow/Parquet C++ is found |
 | `FUIN_WITH_SYNTAX` | `ON` | Syntax highlighting if KSyntaxHighlighting is found |
+| `FUIN_WITH_SFTP` | `ON` | `sftp://` through libssh if libssh ≥ 0.11 is found; without it, or with `-DFUIN_WITH_SFTP=OFF`, SFTP is left out |
 | `FUIN_WITH_KIO` | `ON` (Linux) | Use KDE Frameworks (KIO, KService, Solid) through the platform layer; forced `OFF` elsewhere. With `OFF` only the platform layer and the tests that do not need the app build until the native backends land |
 | `FUIN_WITH_PORTAL` | `ON` (Linux) | Build `fuin --portal` and install its portal and D-Bus service files |
 | `FUIN_BUILD_TESTS` | `OFF` | Build the CTest tests and the listing benchmark (never installed) |
@@ -212,12 +212,12 @@ The colours file may also be given with `FUIN_COLORS=/path/colors.json`. Both fl
 ## Architecture
 
 C++ for everything that touches the file system (KIO jobs, `KCoreDirLister`, `PreviewJob`, Solid, KFileItem,
-Arrow, all behind the platform layer; local folders are listed, watched, copied and trashed natively, KIO serves remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
+Arrow, all behind the platform layer; local folders are listed, watched, copied and trashed natively, `sftp://` goes through libssh, KIO serves other remote URLs), QML for the UI. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers, watchers, file-operation engines and trash backends per OS, other backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers, watchers, file-operation engines, trash and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)

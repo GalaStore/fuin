@@ -15,8 +15,8 @@ aquí, tus ficheros.
 
 - **Gestión de archivos con KIO**: pestañas, vista dividida (F3) con copiar/mover al otro panel (F5/F6),
   cuadrícula · lista · columnas, barra de ruta editable (Ctrl+L) con autocompletado, cualquier URL de KIO
-  (`sftp://`, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (Solid), miniaturas,
-  copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; las URL no locales siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
+  (`sftp://` a través de libssh en cualquier compilación, `smb://`, `mtp:/`, `trash:/`…), discos con barra de uso y montar/expulsar (Solid), miniaturas,
+  copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; `sftp://` va por libssh; las demás URL remotas siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
@@ -46,7 +46,7 @@ cmake --build build && cmake --install build
 > **Nota (Arch):** si una actualización cambia el *soname* de Arrow (p. ej. `libarrow.so.2500` → `.2600`),
 > Fūin deja de arrancar con «cannot open shared object file»: vuelve a compilar e instalar con los comandos de arriba.
 
-Otras distribuciones: CMake ≥ 3.22, C++20, Qt ≥ 6.6, KDE Frameworks 6 (KIO, Solid, CoreAddons, Service). La
+Otras distribuciones: CMake ≥ 3.22, C++20, Qt ≥ 6.6, KDE Frameworks 6 (KIO, Solid, CoreAddons, Service). Opcional: libssh ≥ 0.11 para `sftp://` (sin él la compilación sigue). La
 fuente de iconos va incluida. Detalles en el [README en inglés](README.md#from-source-any-distro).
 
 ### Tests
@@ -56,6 +56,8 @@ cmake -S . -B build -DFUIN_BUILD_TESTS=ON && cmake --build build
 dbus-run-session -- ctest --test-dir build --output-on-failure -LE bench
 ./build/tests/bench_foldermodel 1000 10000 100000   # benchmark del listado: ms por tamaño y orden
 ```
+
+`FUIN_WITH_SFTP` (activada por defecto) añade `sftp://` si encuentra libssh 0.11 o posterior; `-DFUIN_WITH_SFTP=OFF` lo deja fuera.
 
 `FUIN_WITH_KIO` (activada por defecto en Linux) usa KDE Frameworks a través de la capa de plataforma; con `-DFUIN_WITH_KIO=OFF` solo se compilan la capa de plataforma y los tests que no necesitan la aplicación, hasta que lleguen los backends nativos.
 
