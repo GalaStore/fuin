@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import Fuin
 import "Glyphs.js" as G
-// "Default applications": default application per file type. Everything comes from the system
-// (MIME database, installed .desktop files, ~/.config/mimeapps.list); choosing an app writes there.
+// "Default applications": default application per file type. Everything comes from the system (MIME database and
+// mimeapps.list with .desktop files, the shell's handlers or Launch Services); choosing an app writes there.
 Item {
   id: page
   property string expanded: ""   // MIME type whose candidates are shown
@@ -43,7 +43,11 @@ Item {
       Spinner { visible: DefaultApps.busy; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter }
     }
     Txt { width: parent.width; dim: true; font.pointSize: 9; wrapMode: Text.Wrap
-          text: qsTr("They are saved in ~/.config/mimeapps.list and used by the whole desktop. The terminal icon marks applications that open in a terminal.") }
+          text: Qt.platform.os === "windows"
+                ? qsTr("Windows lets only you change a default: choosing an application opens the system's «Open with» dialog, where you pick it with «Always use this app».")
+                : Qt.platform.os === "osx"
+                  ? qsTr("They are saved in Launch Services and used by Finder and every application.")
+                  : qsTr("They are saved in ~/.config/mimeapps.list and used by the whole desktop. The terminal icon marks applications that open in a terminal.") }
     Item { width: 1; height: 6 }
     Field {
       id: search

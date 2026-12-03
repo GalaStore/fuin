@@ -1075,7 +1075,17 @@ Ajustes: %2</translation>
         <translation>Aplicaciones por defecto</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
+        <source>Windows lets only you change a default: choosing an application opens the system&apos;s «Open with» dialog, where you pick it with «Always use this app».</source>
+        <translation>Windows solo te deja cambiar un predeterminado a ti: al elegir una aplicación se abre el diálogo «Abrir con» del sistema, donde la eliges con «Usar siempre esta aplicación».</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>They are saved in Launch Services and used by Finder and every application.</source>
+        <translation>Se guardan en Launch Services y los usan Finder y todas las aplicaciones.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>They are saved in ~/.config/mimeapps.list and used by the whole desktop. The terminal icon marks applications that open in a terminal.</source>
         <translation>Se guardan en ~/.config/mimeapps.list y las usa todo el escritorio. El icono de terminal marca las aplicaciones que se abren en un terminal.</translation>
     </message>
@@ -2053,6 +2063,29 @@ Ajustes: %2</translation>
     </message>
 </context>
 <context>
+    <name>Launcher</name>
+    <message>
+        <location filename="../src/platform/linux/DefaultApps.cpp" line="+406"/>
+        <source>Could not start %1: %2</source>
+        <translation>No se pudo iniciar %1: %2</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>it runs in a terminal and none is set</source>
+        <translation>se ejecuta en un terminal y no hay ninguno configurado</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>«%1» was not found</source>
+        <translation>no se encontró «%1»</translation>
+    </message>
+    <message>
+        <location line="+78"/>
+        <source>Application «%1» not found</source>
+        <translation>No se encontró la aplicación «%1»</translation>
+    </message>
+</context>
+<context>
     <name>ListSetting</name>
     <message>
         <location filename="../qml/ListSetting.qml" line="+11"/>
@@ -2464,9 +2497,14 @@ Ajustes: %2</translation>
 <context>
     <name>RemoteFs</name>
     <message>
-        <location filename="../src/platform/RemoteFs.cpp" line="+47"/>
+        <location filename="../src/platform/RemoteFs.cpp" line="+52"/>
         <source>%1: locations are not supported in this build</source>
         <translation>%1: estas ubicaciones no se admiten en esta compilación</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>«%1»: %2</source>
+        <translation>«%1»: %2</translation>
     </message>
 </context>
 <context>

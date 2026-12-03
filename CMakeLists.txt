@@ -36,11 +36,11 @@ add_library(fuin_platform STATIC src/platform/Terminal.cpp src/platform/FileEntr
   src/platform/FileJobRunner.cpp src/platform/RemoteFs.cpp src/platform/Recents.cpp src/platform/Volumes.cpp)
 if(WIN32)
   target_sources(fuin_platform PRIVATE src/platform/win/DirLister.cpp src/platform/win/FileCopy.cpp src/platform/win/Trash.cpp
-    src/platform/win/Smb.cpp src/platform/win/Recents.cpp src/platform/win/Volumes.cpp)
-  target_link_libraries(fuin_platform PRIVATE mpr shell32 ole32)
+    src/platform/win/Smb.cpp src/platform/win/Recents.cpp src/platform/win/Volumes.cpp src/platform/win/DefaultApps.cpp)
+  target_link_libraries(fuin_platform PRIVATE mpr shell32 shlwapi ole32 uuid)
 elseif(APPLE)
   target_sources(fuin_platform PRIVATE src/platform/mac/DirLister.cpp src/platform/mac/FileCopy.cpp src/platform/mac/Trash.cpp
-    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp)
+    src/platform/mac/Smb.cpp src/platform/mac/Recents.cpp src/platform/mac/Volumes.cpp src/platform/mac/DefaultApps.cpp)
   target_link_libraries(fuin_platform PRIVATE "-framework CoreServices" "-framework NetFS" "-framework DiskArbitration")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(fuin_platform PRIVATE src/platform/linux/DirLister.cpp src/platform/linux/FileCopy.cpp src/platform/linux/Trash.cpp
