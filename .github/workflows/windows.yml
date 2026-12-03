@@ -22,6 +22,8 @@ jobs:
           version: '6.12.1'
           arch: win64_msvc2022_64
           cache: true
+          # shortcut: aqtinstall 3.3.0 cannot read the Qt 6.11+ repository layout; back to aqtversion once a release can.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
       - name: Cache libssh and DuckDB
         id: deps
         uses: actions/cache@v5
