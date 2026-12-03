@@ -51,8 +51,8 @@ jobs:
           $env:PATH = "$PWD\deps\bin;$env:PATH"
           ctest --test-dir build --output-on-failure -LE bench
           # The rows test skips without DuckDB, which this job provides.
-          $out = build/tests/tst_inspector.exe parquetRows | Out-String
-          if ($LASTEXITCODE -or $out -match 'SKIP') { throw "DuckDB did not load:`n$out" }
+          $out = ctest --test-dir build -R '^tst_inspector$' --verbose | Out-String
+          if ($out -notmatch 'PASS   : TestInspector::parquetRows\(\)') { throw "DuckDB did not load:`n$out" }
       - name: Deploy
         run: |
           cmake --install build --prefix stage
