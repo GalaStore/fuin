@@ -19,6 +19,7 @@ aquí, tus ficheros.
   copiar, mover, borrar y renombrar archivos locales con un motor propio (progreso, pausa, cancelar y un diálogo de conflictos); los archivos locales van a la papelera del sistema y deshacer los devuelve; la vista de la papelera muestra la fecha de borrado y la carpeta original; `sftp://` va por libssh; las demás URL remotas siguen yendo por KIO; **deshacer** (Ctrl+Z) usa el historial propio, arrastrar y soltar, *Abrir con…*,
   filtro al escribir, búsqueda recursiva con `fd`, insignias de git (rama y cambios).
   Las carpetas locales se actualizan solas (inotify aplica altas, bajas, cambios y renombres en la carpeta, sin recargarla; la barra lateral vigila las carpetas de sus lugares).
+  *Recientes* es un historial propio (`recent.json` junto a `fuin.conf`, como máximo 200 rutas locales), combinado con los documentos recientes del sistema; *Ajustes → Lugares* puede desactivarlo o vaciarlo.
 - **Vista previa**: código con resaltado, Markdown, imágenes, vídeo y PDF; **tablas** CSV/TSV/JSON/JSONL/**Parquet**
   con esquema, filas, nulos y mín/máx (en Parquet, exactos del pie del archivo) más *Copiar SQL* y *Abrir en DuckDB*;
   **modelos** safetensors, GGUF y ONNX (parámetros, tipos, cuantización) sin cargar los pesos.
@@ -38,7 +39,7 @@ aquí, tus ficheros.
 ```sh
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras solid kcoreaddons kservice syntax-highlighting
-sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats plasma-activities-stats  # opcional
+sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats  # opcional
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build
 ```

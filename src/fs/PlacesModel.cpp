@@ -91,7 +91,8 @@ void PlacesModel::reload()
             place(places, tr(s.name), p, QString::fromLatin1(s.icon));
     }
     watchPlaces(folders);
-    place(places, tr("Recent"), QStringLiteral("recentlyused:/files"), QStringLiteral("schedule"));
+    if (Config::instance()->recentEnabled())
+        place(places, tr("Recent"), QStringLiteral("recent:/"), QStringLiteral("schedule"));
     for (const QVariant &v : Config::instance()->extraPlaces()) {
         const QVariantMap m = v.toMap();
         place(places, m.value(QStringLiteral("name")).toString(), m.value(QStringLiteral("path")).toString(),

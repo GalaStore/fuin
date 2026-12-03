@@ -2,6 +2,7 @@
 #include "FolderModel.h"
 #include "../ai/SecretGuard.h"
 #include "../app/Config.h"
+#include "../platform/Recents.h"
 #include "FileKind.h"
 
 #include <QDir>
@@ -265,7 +266,7 @@ QString FolderModel::title() const
         return tr("Trash");
     if (m_url.scheme() == QLatin1String("remote"))
         return tr("Network");
-    if (m_url.scheme() == QLatin1String("recentlyused"))
+    if (m_url.scheme() == QLatin1String("recent"))
         return tr("Recent");
     if (m_url.isLocalFile()) {
         const QString p = m_url.toLocalFile();
@@ -301,8 +302,12 @@ QVariantList FolderModel::crumbs() const
         const QString scheme = m_url.scheme();
         const QString rootLabel = scheme == QLatin1String("trash") ? tr("Trash")
             : scheme == QLatin1String("remote")                    ? tr("Network")
+            : scheme == QLatin1String("recent")                    ? tr("Recent")
                                                                    : (m_url.host().isEmpty() ? scheme : m_url.host());
-        add(rootLabel, root, scheme == QLatin1String("trash") ? QStringLiteral("delete") : QStringLiteral("lan"));
+        add(rootLabel, root,
+            scheme == QLatin1String("trash")    ? QStringLiteral("delete")
+                : scheme == QLatin1String("recent") ? QStringLiteral("schedule")
+                                                    : QStringLiteral("lan"));
         QString acc;
         for (const QString &part : m_url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
             acc += QLatin1Char('/') + part;
@@ -365,6 +370,8 @@ void FolderModel::open(const QUrl &url, bool pushHistory)
         m_histIdx = int(m_history.size()) - 1;
     }
     m_url = url;
+    if (url.isLocalFile())
+        platform::Recents::add(url.toLocalFile());
     m_filter.clear();
     m_query.clear();
     m_results.clear();

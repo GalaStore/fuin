@@ -77,7 +77,7 @@ Rectangle {
             ToolTip.visible: entry.detail !== "" && sl.containsMouse
             ToolTip.delay: 700
             ToolTip.text: entry.detail
-            DropArea { id: dz; anchors.fill: parent; keys: ["text/uri-list"]; enabled: entry.url !== "" && entry.url.indexOf("remote:") !== 0 && entry.url.indexOf("recentlyused:") !== 0
+            DropArea { id: dz; anchors.fill: parent; keys: ["text/uri-list"]; enabled: entry.url !== "" && entry.url.indexOf("remote:") !== 0 && entry.url.indexOf("recent:") !== 0
               onDropped: d => { FileOps.drop((d.urls || []).map(u => String(u)), entry.url, "auto"); d.accept(Qt.CopyAction) } }
           }
         }

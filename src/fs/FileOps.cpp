@@ -5,6 +5,7 @@
 #include "../platform/Clipboard.h"
 #include "../platform/DefaultApps.h"
 #include "../platform/Launcher.h"
+#include "../platform/Recents.h"
 #include "../platform/Terminal.h"
 #include "../platform/Trash.h"
 
@@ -399,6 +400,8 @@ static QString openErrorText(const QUrl &url, const QString &mimeType, const QSt
 void FileOps::open(const QString &url)
 {
     const QUrl target = toUrl(url);
+    if (target.isLocalFile())
+        platform::Recents::add(target.toLocalFile());
     auto mimeType = std::make_shared<QString>();
     platform::Launcher::open(
         target, this,

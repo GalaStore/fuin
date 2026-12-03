@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "Config.h"
+#include "../platform/Recents.h"
 #include "../platform/Terminal.h"
 
 #include <QDir>
@@ -87,6 +88,7 @@ Config::Config(QObject *parent)
     : QObject(parent)
     , m_settings(configPath(), QSettings::IniFormat)
 {
+    platform::Recents::setEnabled(recentEnabled());
 }
 
 QString Config::homePath()
@@ -239,6 +241,20 @@ void Config::noteOpenedMimeType(const QString &mimeType)
     // Not a view preference: stored without emitting changed() to avoid re-evaluating QML bindings.
     m_settings.setValue(QStringLiteral("apps/openedTypes"), list.mid(0, 24));
 }
+
+bool Config::recentEnabled() const { return value(QStringLiteral("places/recent"), true).toBool(); }
+
+void Config::setRecentEnabled(bool on)
+{
+    if (on == recentEnabled())
+        return;
+    platform::Recents::setEnabled(on);
+    m_settings.setValue(QStringLiteral("places/recent"), on);
+    m_settings.sync();
+    notifyKey(QStringLiteral("places/recent")); // the sidebar shows or hides Recent
+}
+
+void Config::clearRecent() { platform::Recents::clear(); }
 
 QString Config::colorsFile() const
 {

@@ -14,7 +14,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 
 **File management (KIO everywhere)**
 - Tabs, split view (F3) with copy/move to the other pane (F5/F6), grid · list · Miller columns.
-- Breadcrumb path bar that turns into an editable field (Ctrl+L) with Tab completion. `sftp://` works in every build through libssh (host-key check against `~/.ssh/known_hosts`, ssh-agent / key / password prompts, copy and preview with the native engine). `smb://` goes through the OS on Windows and macOS; on Linux it still uses KIO, as do other remote URLs (`mtp:/`, `recentlyused:/`, `remote:/`…).
+- Breadcrumb path bar that turns into an editable field (Ctrl+L) with Tab completion. `sftp://` works in every build through libssh (host-key check against `~/.ssh/known_hosts`, ssh-agent / key / password prompts, copy and preview with the native engine). `smb://` goes through the OS on Windows and macOS; on Linux it still uses KIO, as do other remote URLs (`mtp:/`, `remote:/`…). The *Recent* place is Fūin's own history (`recent.json` next to `fuin.conf`, the newest 200 local paths), merged with the OS's recent documents (`recently-used.xbel` on Linux) and listed as `recent:/`. *Ajustes → Places* can turn it off or clear it; names the secret guard flags are never recorded.
 - Sidebar with places, project folders, removable drives (Solid, with usage bars and mount/eject), network and trash.
 - Thumbnails through KIO's thumbnailers (images, video, PDF, … — whatever plugins are installed).
 - Copy / move / delete / rename / new folder of local files run in an own engine (progress, speed, time left, pause, cancel, and a conflict dialog). Local items go to the system trash (`QFile::moveToTrash`); undo puts them back, and the trash view shows the deletion date and the original folder. KIO builds also list, restore and empty `trash:/` through KIO, and still serve other remote protocols. **Undo** (Ctrl+Z) uses Fūin's own history.
@@ -58,7 +58,7 @@ server so coding agents can see (and, with your permission, act on) the folder y
 sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-tools \
   kio kio-extras solid kcoreaddons kservice syntax-highlighting
 # optional but recommended
-sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats plasma-activities-stats
+sudo pacman -S --needed arrow fd ripgrep git duckdb kdegraphics-thumbnailers ffmpegthumbs kimageformats
 ```
 
 Then either build the package (`cd packaging && makepkg -si`, which builds the latest release) or build from source:
@@ -217,7 +217,7 @@ Arrow, all behind the platform layer; local folders are listed, watched, copied 
 ```
 src/app      Config, Theme (M3 roles + live reload), AppInfo
 src/fs       FolderModel, FileOps (jobs + undo), PlacesModel (drives), thumbnails
-src/platform interfaces for listing, file jobs, trash, launching, drives, thumbnails; native folder listers, watchers, file-operation engines, trash and SFTP (libssh) backends per OS, other backends in src/platform/kio
+src/platform interfaces for listing, file jobs, trash, recents, launching, drives, thumbnails; native folder listers, watchers, file-operation engines, trash, recents and SFTP (libssh) backends per OS, other backends in src/platform/kio
 src/preview  Inspector (CSV/JSON/Parquet/safetensors/GGUF/ONNX/…), Previewer, CodeHighlighter
 src/ai       ContextPacker, SecretGuard, McpServer
 src/ipc      single-instance socket (CLI --reveal, MCP ↔ GUI confirmations)

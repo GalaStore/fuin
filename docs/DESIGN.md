@@ -8,6 +8,7 @@
    goes through libssh (`FUIN_WITH_SFTP`); **KIO** still serves thumbnails and the other remote protocols (and `trash:/` when
    `FUIN_WITH_KIO` is on); **Solid** for drives. The app is "a new face on KIO" where those services are used. KIO and Solid
    sit behind the platform layer (`src/platform/`, `FUIN_WITH_KIO`), the seam where native backends plug in.
+   The *Recent* place is Fūin's own history (`recent.json`, listed as `recent:/`), not KIO's `recentlyused:/`.
 3. Make the file manager a useful **bridge between the user and AI tools**: the place where you pick context for a
    chat, and the thing agents can ask "what is the user looking at?".
 4. Calm visuals: rounded cards, Material 3 colour roles, no dashed or stitched lines, motion that can be turned off.

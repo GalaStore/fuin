@@ -28,4 +28,14 @@ SettingsPage {
       onReset: Config.resetToDefault("places/extra")
     }
   }
+  SettingGroup {
+    label: qsTr("Recent")
+    Row {
+      spacing: 10; width: parent.width
+      TomoeSwitch { checked: Config.recentEnabled; onToggled: v => Config.recentEnabled = v; anchors.verticalCenter: parent.verticalCenter }
+      Txt { width: parent.width - 60; wrapMode: Text.Wrap; dim: true; font.pointSize: 8.5; anchors.verticalCenter: parent.verticalCenter
+            text: qsTr("Remember the files you open and the folders you visit, shown with the system's recent files under «Recent». Secret files are never remembered.") }
+    }
+    Btn { kind: "outline"; compact: true; icon: "delete_sweep"; text: qsTr("Clear history"); onClicked: Config.clearRecent() }
+  }
 }
