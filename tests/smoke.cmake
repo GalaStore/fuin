@@ -186,8 +186,8 @@ elseif(MODE STREQUAL "mcp")
     expect_lacks("fuin_search by content" "${resp_6}" "${secret}")
 
     string(JSON text GET "${resp_7}" result content 0 text)
-    file(READ "${uni}" contents) # file(WRITE) writes CRLF on Windows
-    if(NOT text STREQUAL contents)
+    string(REPLACE "\r\n" "\n" text "${text}") # file(WRITE) wrote the fixture with CRLF on Windows
+    if(NOT text STREQUAL "# Ñandú 🐦\n")
         message(FATAL_ERROR "fuin_read_file ${uni_file}: expected its contents, got ${resp_7}")
     endif()
     string(JSON entry GET "${resp_8}" result structuredContent entries 0 name)
