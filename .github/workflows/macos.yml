@@ -1,0 +1,121 @@
+name: macOS
+
+on:
+  push:
+    branches: [main, 'ci/**']
+  pull_request:
+
+jobs:
+  build-macos:
+    name: macOS ${{ matrix.arch }} (Clang, Qt 6)
+    # One native runner per architecture, so each build is tested on its own CPU and the dependencies need no lipo.
+    # shortcut: macos-15-intel is GitHub's last Intel image (fall 2027); then build a universal binary on arm64 instead.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: '6.12.1'
+          arch: clang_64
+          cache: true
+          # shortcut: aqtinstall 3.3.0 cannot read the Qt 6.11+ repository layout; back to aqtversion once a release can.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+      # Restored and saved separately, so the OpenSSL build is kept even when a later step fails.
+      - name: Restore libssh and DuckDB
+        id: deps
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: deps
+          key: macos-${{ matrix.arch }}-deps-${{ hashFiles('.github/scripts/macos-deps.sh') }}
+      - name: Build libssh and fetch DuckDB
+        if: steps.deps.outputs.cache-hit != 'true'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '14.4' # CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt
+        run: .github/scripts/macos-deps.sh deps
+      - name: Save libssh and DuckDB
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: deps
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DFUIN_BUILD_TESTS=ON "-DCMAKE_PREFIX_PATH=$PWD/deps"
+      - name: Build
+        run: cmake --build build --parallel -- -k
+      - name: Tests
+        run: |
+          export DYLD_LIBRARY_PATH=$PWD/deps/lib
+          ctest --test-dir build --output-on-failure -LE bench
+          # The rows test skips without DuckDB, which this job provides.
+          out=$(ctest --test-dir build -R '^tst_inspector$' --verbose)
+          grep -q 'PASS   : TestInspector::parquetRows()' <<<"$out" || { echo "DuckDB did not load:"; echo "$out"; exit 1; }
+      - name: Deploy
+        run: |
+          cmake --install build --prefix stage
+          app=stage/Fuin.app
+          macdeployqt $app -qmldir=qml -executable=$app/Contents/MacOS/fuin -libpath=deps/lib -always-overwrite
+          cp deps/lib/libduckdb.dylib $app/Contents/Frameworks/
+          # Ad-hoc: Apple Silicon runs no unsigned code, and macdeployqt's install name changes break the linker's signature.
+          codesign --force --deep --sign - $app
+          codesign --verify --deep --strict $app
+          find stage -maxdepth 4
+      - name: Check the bundle
+        run: |
+          app=stage/Fuin.app
+          plutil -lint $app/Contents/Info.plist
+          test "$(plutil -extract LSMinimumSystemVersion raw $app/Contents/Info.plist)" = 14.4
+          test -f $app/Contents/Resources/fuin.icns
+          for exe in fuin fuin-gui; do
+            test "$(lipo -archs $app/Contents/MacOS/$exe)" = ${{ matrix.arch }}
+            otool -l $app/Contents/MacOS/$exe | grep -q 'minos 14.4'
+          done
+          # The command line must start without the GUI's libraries.
+          otool -L $app/Contents/MacOS/fuin
+          if otool -L $app/Contents/MacOS/fuin | grep -E 'Qt(Gui|Qml|Quick|Widgets)'; then exit 1; fi
+          # Every library must come from the bundle or from macOS itself.
+          find $app -type f -perm +111 -o -type f -name '*.dylib' | while read -r f; do
+            otool -L "$f" 2>/dev/null | tail -n +2 | awk '{print $1}' | grep -vE '^(@rpath/|@executable_path/|@loader_path/|/usr/lib/|/System/)' \
+              | sed "s|^|$f links |" || true
+          done | tee foreign.txt
+          test ! -s foreign.txt
+          export HOME=$RUNNER_TEMP/home CFFIXED_USER_HOME=$RUNNER_TEMP/home
+          mkdir -p $HOME
+          out=$($app/Contents/MacOS/fuin --version)
+          [[ $out =~ ^fuin\ [0-9] ]] || { echo "fuin --version printed '$out'"; exit 1; }
+          # The bundled DuckDB, with no library path set, gives the context pack its first rows.
+          cp tests/data/duckdb.parquet $HOME/
+          $app/Contents/MacOS/fuin --context $HOME/duckdb.parquet | tee context.md
+          grep -q 'First [0-9]* rows' context.md
+      - name: Start the deployed GUI
+        env:
+          QT_QPA_PLATFORM: cocoa
+        run: |
+          export HOME=$RUNNER_TEMP/gui-home CFFIXED_USER_HOME=$RUNNER_TEMP/gui-home
+          mkdir -p $HOME
+          # Through the command line, which replaces itself with the GUI next to it in the bundle.
+          stage/Fuin.app/Contents/MacOS/fuin >gui.log 2>&1 &
+          gui=$!
+          sleep 10
+          exited=0
+          kill -0 $gui 2>/dev/null || exited=1
+          [ $exited = 1 ] || kill $gui
+          cat gui.log
+          [ $exited = 0 ] || { echo 'fuin-gui exited'; exit 1; }
+          ! grep -E 'failed to load|is not installed|Could not|cannot start' gui.log
+      # A zip of its own keeps the frameworks' symlinks and the signature, which the artifact upload would drop.
+      - name: Pack the app
+        run: ditto -c -k --keepParent stage/Fuin.app fuin-macos-${{ matrix.arch }}.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuin-macos-${{ matrix.arch }}
+          path: fuin-macos-${{ matrix.arch }}.zip
