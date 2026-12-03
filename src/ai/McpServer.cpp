@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "McpServer.h"
 #include "../app/Config.h"
+#include "../fs/Search.h"
 #include "../ipc/Ipc.h"
 #include "../preview/Inspector.h"
 #include "ContextPacker.h"
@@ -8,17 +9,20 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QProcess>
-#include <QStandardPaths>
+#include <QRegularExpression>
 #include <QThread>
 #include <QUrl>
 
+#include <algorithm>
 #include <iostream>
 #include <string>
+#include <tuple>
 
 using namespace Qt::StringLiterals;
 
@@ -128,9 +132,14 @@ QJsonArray McpServer::toolDefinitions()
                     {u"path"_s}),
              true),
         tool(u"fuin_search"_s, u"Search"_s,
-             u"Finds files by name (fd) or, with content=true, by text inside files (ripgrep). Respects .gitignore."_s,
+             u"Finds files by name or, with content=true, by text inside files (path:line:text, at most 3 lines per file). Respects "
+             ".gitignore and skips hidden files, binaries and secrets."_s,
              schema({{u"query"_s, str(u"Text to search for"_s)}, {u"path"_s, str(u"Folder to search in (default: current view or ~)"_s)},
-                     {u"content"_s, boolean(u"Search file contents instead of names"_s)}, {u"limit"_s, integer(u"Max results (default 100)"_s)}},
+                     {u"content"_s, boolean(u"Search file contents instead of names"_s)},
+                     {u"match"_s, QJsonObject{{u"type"_s, u"string"_s}, {u"enum"_s, QJsonArray{u"substring"_s, u"glob"_s, u"fuzzy"_s}},
+                                              {u"description"_s, u"How names match, ignoring case (default substring)"_s}}},
+                     {u"regex"_s, boolean(u"With content=true: query is a regular expression instead of literal text (case-sensitive either way)"_s)},
+                     {u"limit"_s, integer(u"Max results (default 100)"_s)}},
                     {u"query"_s}),
              true),
         tool(u"fuin_inspect"_s, u"Inspect"_s,
@@ -342,27 +351,36 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args)
         const QString dir = resolvePath(base, true, &err);
         if (dir.isEmpty())
             return textResult(err, true);
-        const QString q = args.value(u"query"_s).toString();
         const int limit = qBound(1, args.value(u"limit"_s).toInt(100), 1000);
-        const bool content = args.value(u"content"_s).toBool();
-        QProcess p;
-        if (content) {
-            if (QStandardPaths::findExecutable(u"rg"_s).isEmpty())
-                p.start(u"grep"_s, {u"-rIn"_s, u"--max-count=3"_s, u"-F"_s, u"--"_s, q, dir});
-            else
-                p.start(u"rg"_s, {u"-n"_s, u"--max-count=3"_s, u"-F"_s, u"--color=never"_s, u"--"_s, q, dir});
-        } else if (!QStandardPaths::findExecutable(u"fd"_s).isEmpty()) {
-            p.start(u"fd"_s, {u"--absolute-path"_s, u"-i"_s, u"-F"_s, u"--max-results"_s, QString::number(limit), u"--"_s, q, dir});
-        } else {
-            p.start(u"find"_s, {dir, u"-iname"_s, u"*"_s + q + u"*"_s});
+        Search::Query query;
+        query.root = dir;
+        query.text = args.value(u"query"_s).toString();
+        query.content = args.value(u"content"_s).toBool();
+        query.regex = args.value(u"regex"_s).toBool();
+        const QString match = args.value(u"match"_s).toString();
+        query.match = match == "glob"_L1 ? Search::Match::Glob : match == "fuzzy"_L1 ? Search::Match::Fuzzy : Search::Match::Substring;
+        query.skipSecrets = true;
+        query.limit = limit + 1;
+        if (const QRegularExpression rx(query.text); query.content && query.regex && !rx.isValid())
+            return textResult(u"Invalid regular expression: "_s + rx.errorString(), true);
+        QFuture<Search::Hit> future = Search::start(query);
+        QElapsedTimer timer;
+        timer.start();
+        while (!future.isFinished() && !timer.hasExpired(20000))
+            QThread::msleep(1);
+        QList<Search::Hit> hits;
+        for (int i = 0; i < future.resultCount(); ++i)
+            hits << future.resultAt(i);
+        future.cancel();
+        std::sort(hits.begin(), hits.end(), [](const Search::Hit &a, const Search::Hit &b) { return std::tie(a.file.url, a.line) < std::tie(b.file.url, b.line); });
+        QStringList lines;
+        for (const Search::Hit &h : std::as_const(hits)) {
+            const QString path = h.file.url.toLocalFile();
+            lines << (query.content ? path + u':' + QString::number(h.line) + u':' + h.text : h.file.isDir && !h.file.isLink ? path + u'/' : path);
         }
-        p.waitForFinished(20000);
-        QStringList lines = QString::fromUtf8(p.readAllStandardOutput()).split(u'\n', Qt::SkipEmptyParts);
-        lines.erase(std::remove_if(lines.begin(), lines.end(), [](const QString &l) { return SecretGuard::isSecretName(QFileInfo(l.section(u':', 0, 0)).fileName()); }),
-                    lines.end());
         const bool more = lines.size() > limit;
         lines = lines.mid(0, limit);
-        return jsonResult({{u"root"_s, dir}, {u"mode"_s, content ? u"content"_s : u"name"_s}, {u"results"_s, QJsonArray::fromStringList(lines)},
+        return jsonResult({{u"root"_s, dir}, {u"mode"_s, query.content ? u"content"_s : u"name"_s}, {u"results"_s, QJsonArray::fromStringList(lines)},
                            {u"truncated"_s, more}});
     }
     if (name == "fuin_inspect"_L1) {

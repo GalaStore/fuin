@@ -70,7 +70,9 @@ elseif(MODE STREQUAL "mcp")
          "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
          "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n"
          "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"fuin_read_file\",\"arguments\":{\"path\":\"${fixture}/.env\"}}}\n"
-         "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"fuin_read_file\",\"arguments\":{\"path\":\"${fixture}/README.md\"}}}\n")
+         "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"fuin_read_file\",\"arguments\":{\"path\":\"${fixture}/README.md\"}}}\n"
+         "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"fuin_search\",\"arguments\":{\"query\":\"main\",\"path\":\"${fixture}\"}}}\n"
+         "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"fuin_search\",\"arguments\":{\"query\":\"_\",\"path\":\"${fixture}\",\"content\":true}}}\n")
     execute_process(COMMAND "${FUIN}" --mcp INPUT_FILE "${WORK}/requests.jsonl" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc EQUAL 0)
         message(FATAL_ERROR "fuin --mcp: exit ${rc}\n${err}")
@@ -93,7 +95,7 @@ elseif(MODE STREQUAL "mcp")
             set(resp_${id} "${line}")
         endif()
     endwhile()
-    foreach(id 1 2 3 4)
+    foreach(id 1 2 3 4 5 6)
         if(NOT DEFINED resp_${id})
             message(FATAL_ERROR "fuin --mcp: no response to request ${id}:\n${out}\n${err}")
         endif()
@@ -139,6 +141,15 @@ elseif(MODE STREQUAL "mcp")
         message(FATAL_ERROR "fuin_read_file README.md must succeed, got ${resp_4}")
     endif()
     expect_contains("fuin_read_file README.md" "${text}" "# Fixture")
+
+    string(JSON found GET "${resp_5}" result structuredContent results)
+    expect_contains("fuin_search by name" "${found}" "${fixture}/src/main.py")
+    string(JSON found GET "${resp_6}" result structuredContent results)
+    string(JSON count LENGTH "${found}")
+    if(NOT count EQUAL 0)
+        message(FATAL_ERROR "fuin_search by content must leave out .env, got ${resp_6}")
+    endif()
+    expect_lacks("fuin_search by content" "${resp_6}" "${secret}")
 
 else()
     message(FATAL_ERROR "smoke.cmake: unknown MODE '${MODE}'")
