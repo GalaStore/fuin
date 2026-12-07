@@ -6,16 +6,22 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
 
 class TestConfig : public QObject
 {
     Q_OBJECT
 
+    QTemporaryDir m_home;
+
 private Q_SLOTS:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
+#ifdef Q_OS_MACOS
+        qputenv("HOME", QFile::encodeName(m_home.path())); // Spotlight's recents are searched under HOME
+#endif
         QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/fuin/fuin.conf"));
         QVERIFY(Config::instance()->configFile().contains(QLatin1String("qttest")));
     }

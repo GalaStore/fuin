@@ -37,9 +37,9 @@ private Q_SLOTS:
         qputenv("HOME", QFile::encodeName(m_home.path()));
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_home.filePath(u"config"_s)));
         qputenv("XDG_DATA_HOME", QFile::encodeName(m_home.filePath(u"share"_s)));
-#ifdef Q_OS_WIN
-        // Windows takes the config folder from the user's account, so Qt's test mode moves it aside instead; the shell's
-        // own Recent folder comes from APPDATA.
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+        // Windows and macOS take the config folder from the user's account, so Qt's test mode moves it aside instead;
+        // the Windows shell's own Recent folder comes from APPDATA, and Spotlight's recents are searched under HOME.
         QStandardPaths::setTestModeEnabled(true);
         qputenv("APPDATA", QFile::encodeName(m_home.path()));
         QVERIFY(Recents::file().contains(u"qttest"_s));
@@ -102,7 +102,7 @@ private Q_SLOTS:
         QFile f(Recents::file());
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(f.readAll().contains(QFile::encodeName(m_home.path())));
-#ifndef Q_OS_WIN // there initTestCase checked Qt's test-mode folder
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) // there initTestCase checked Qt's test-mode folder
         QCOMPARE(QFileInfo(Recents::file()).path(), m_home.filePath(u"config/fuin"_s));
 #endif
         f.close();

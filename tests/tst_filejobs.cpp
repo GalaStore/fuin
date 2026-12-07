@@ -348,7 +348,12 @@ private Q_SLOTS:
         QVERIFY2(r.ok, qPrintable(r.error));
         QVERIFY(!QFileInfo::exists(dir.filePath(u"out/"_s + name)));
         QVERIFY(QFileInfo::exists(dir.filePath(name)));
+#ifdef Q_OS_MACOS
+        // NSFileManager trashes into the account's ~/.Trash, which test mode does not move.
+        const QString trashed = QDir::homePath() + u"/.Trash/"_s + name;
+#else
         const QString trashed = data + u"/Trash/files/"_s + name;
+#endif
         QCOMPARE(read(trashed), "copy me");
         QFile::remove(trashed);
         QFile::remove(data + u"/Trash/info/"_s + name + u".trashinfo"_s);
