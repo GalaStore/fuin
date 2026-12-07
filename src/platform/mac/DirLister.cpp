@@ -3,6 +3,8 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QMutex>
+#include <QObject>
 
 #include <CoreServices/CoreServices.h>
 #include <dispatch/dispatch.h>
@@ -32,7 +34,8 @@ QString withSlash(const QString &path)
     return path.endsWith(u'/') ? path : path + u'/';
 }
 
-// FSEvents reports whole paths for the folder's subtree; only the folder's own children count.
+// FSEvents reports whole paths for the folder's subtree; only the folder's own children count. Its events come on a
+// queue of their own, since Qt's event loop drains the main dispatch queue only with the Cocoa platform plugin.
 class FsEventsWatch final : public DirWatch
 {
 public:
@@ -49,7 +52,7 @@ public:
                                        0.05, kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagWatchRoot);
         CFRelease(paths);
         CFRelease(dir);
-        FSEventStreamSetDispatchQueue(m_stream, dispatch_get_main_queue());
+        FSEventStreamSetDispatchQueue(m_stream, m_queue);
         m_started = FSEventStreamStart(m_stream);
     }
 
@@ -59,12 +62,15 @@ public:
             FSEventStreamStop(m_stream);
         FSEventStreamInvalidate(m_stream);
         FSEventStreamRelease(m_stream);
+        dispatch_sync_f(m_queue, nullptr, [](void *) {}); // waits for a callback still running with this
+        dispatch_release(m_queue);
     }
 
     bool started() const { return m_started; }
 
     DirChanges take() override
     {
+        const QMutexLocker lock(&m_mutex);
         m_signaled = false;
         return std::exchange(m_changes, {});
     }
@@ -74,6 +80,7 @@ private:
                          const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[])
     {
         auto *w = static_cast<FsEventsWatch *>(info);
+        const QMutexLocker lock(&w->m_mutex);
         DirChanges &c = w->m_changes;
         const auto *paths = static_cast<char **>(eventPaths);
         QString renamed; // a rename arrives as two consecutive renamed events, the old path first
@@ -100,12 +107,16 @@ private:
         }
         if (!w->m_signaled && (c.relist || c.gone || !c.names.isEmpty())) {
             w->m_signaled = true;
-            w->m_ready();
+            // Deleting m_context with this watch drops the call when it has not run yet.
+            QMetaObject::invokeMethod(&w->m_context, [w] { w->m_ready(); }, Qt::QueuedConnection);
         }
     }
 
     QString m_base;
     std::function<void()> m_ready;
+    QObject m_context; // lives on the watching thread
+    QMutex m_mutex;
+    dispatch_queue_t m_queue = dispatch_queue_create("fuin.dirwatch", DISPATCH_QUEUE_SERIAL);
     FSEventStreamRef m_stream = nullptr;
     DirChanges m_changes;
     bool m_started = false;
